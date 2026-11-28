@@ -35,6 +35,24 @@ formatar-back:
 formatar-front:
     bun run lint:fix
 
+# baixa as dependências do back (as do front vêm do `just instalar`)
+[working-directory: 'backend/ecommerce']
+dependencias-back:
+    {{ mvnw }} -B dependency:resolve
+
+# compila back e front, sem rodar os testes
+build: build-back build-front
+
+# compila e empacota o back, sem rodar os testes
+[working-directory: 'backend/ecommerce']
+build-back:
+    {{ mvnw }} -B -DskipTests package
+
+# build de produção do front
+[working-directory: 'frontend']
+build-front:
+    bun run build
+
 # roda tudo o que o CI roda
 verificar: verificar-back verificar-front
 
