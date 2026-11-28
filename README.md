@@ -42,6 +42,7 @@ Os comandos do dia a dia estão no `justfile` da raiz. O CI usa os mesmos comand
 | `just api` | Sobe a API em `http://localhost:8080` |
 | `just front` | Sobe o front em `http://localhost:3000` |
 | `just formatar` | Formata back e front (`formatar-back` e `formatar-front` fazem um lado só) |
+| `just build` | Compila back e front sem rodar os testes, como o workflow Build (`build-back` e `build-front` fazem um lado só) |
 | `just verificar` | Roda o mesmo que o CI (`verificar-back` e `verificar-front` fazem um lado só) |
 | `just testar` | Roda os testes do back e do front (`testar-back` e `testar-front` fazem um lado só) |
 
@@ -211,6 +212,8 @@ Outros comandos úteis: `just verificar-front` roda o lint (padrão e formataç�
 ## Padrões do projeto
 
 O CI (`.github/workflows/ci.yml`) roda em todo push e PR para `develop`, `main` e `release/**`. Antes de abrir um PR, `just verificar` roda localmente as mesmas checagens.
+
+O workflow **Build** (`.github/workflows/build.yml`) roda a cada push numa branch `feature/**`: baixa as dependências e compila back e front, sem rodar os testes, para dar um retorno rápido antes do PR. Os jobs dele se chamam `Build · Backend` e `Build · Frontend`, diferentes dos checks obrigatórios do PR, então um push na feature não libera merge.
 
 - **Camadas:** em cada módulo, `dominio` e `aplicacao` são Java puro e não conhecem os adaptadores; o `adaptador.api` fala só com o service, nunca com o repositório. Um módulo só usa o que outro expõe. Quem garante isso são o ArchUnit e o Spring Modulith, no `ArquiteturaTests`.
 - **Cobertura:** cada pacote de `dominio` e `aplicacao` precisa de 80% de linhas e de ramos cobertos (JaCoCo). O relatório fica em `backend/ecommerce/target/site/jacoco/index.html` e também é publicado pelo CI.
