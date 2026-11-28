@@ -1,0 +1,45 @@
+name: Build
+
+# retorno rápido no push de feature: dependências e compilação, sem os testes
+on:
+  push:
+    branches: ['feature/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Build · Backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('backend/ecommerce/pom.xml') }}
+          restore-keys: maven-
+      - name: Dependências
+        run: just dependencias-back
+      - name: Build
+        run: just build-back
+
+  frontend:
+    name: Build · Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node bun just
+      - name: Dependências
+        run: just instalar --frozen-lockfile
+      - name: Build
+        run: just build-front
