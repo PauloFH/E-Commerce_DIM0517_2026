@@ -42,11 +42,13 @@ describe('página do produto', () => {
     expect(c.text()).not.toContain('R$')
   })
 
-  it('esgotado desabilita o seletor e os botões', async () => {
-    const c = await abrir(103, 0)
+  it.each([0, -5])('saldo %i deixa o seletor em zero e desabilita a compra', async (saldo) => {
+    const c = await abrir(103, saldo)
 
     expect(c.text()).toContain('Esgotado')
     expect(c.text()).toContain('Indisponível no momento')
+    expect(c.findComponent(KQuantidade).props('max')).toBe(0)
+    expect(c.find('input').element.value).toBe('0')
     const controles = c.findAll('button, input')
     expect(controles.length).toBe(5)
     expect(controles.every(e => e.attributes('disabled') !== undefined)).toBe(true)

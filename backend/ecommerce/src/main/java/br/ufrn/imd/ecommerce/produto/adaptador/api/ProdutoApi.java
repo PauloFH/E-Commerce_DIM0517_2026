@@ -205,12 +205,13 @@ public interface ProdutoApi {
      *
      * @param codigo identificador inteiro positivo
      * @param request quantidade inteira positiva obrigatória
-     * @return 200 com código e novo estoque; 400 se inválido ou maior que o estoque; 404 se ausente
+     * @return 200 com código e novo estoque; 400 se inválido ou exceder o limite inteiro; 404 se
+     *     ausente
      */
     @Operation(
             summary = "Retirar estoque",
             description =
-                    "Quantidade inteira positiva obrigatória. Operação não idempotente: cada chamada subtrai novamente. A quantidade não pode ser maior que o estoque disponível.")
+                    "Quantidade inteira positiva obrigatória. Operação não idempotente: cada chamada subtrai novamente. O saldo resultante pode ser negativo.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -224,10 +225,10 @@ public interface ProdutoApi {
                     @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = EstoqueDto.class),
-                            examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":5}")))
+                            examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":-5}")))
     @ApiResponse(
             responseCode = "400",
-            description = "Entrada inválida ou estoque insuficiente",
+            description = "Saída inválida ou limite de estoque excedido",
             content =
                     @Content(
                             mediaType = "application/problem+json",

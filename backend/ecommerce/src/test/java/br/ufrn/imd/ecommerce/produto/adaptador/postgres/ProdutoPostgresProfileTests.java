@@ -1,19 +1,30 @@
 package br.ufrn.imd.ecommerce.produto.adaptador.postgres;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import java.math.BigDecimal;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("postgres")
 class ProdutoPostgresProfileTests {
     @DynamicPropertySource
@@ -25,13 +36,37 @@ class ProdutoPostgresProfileTests {
 
     @Autowired private ProdutoRepository repository;
     @Autowired private Flyway flyway;
+    @Autowired private MockMvc mvc;
 
     @Test
     void profilePostgresMigraOBancoEUsaOAdaptadorPostgres() {
         assertThat(repository).isInstanceOf(ProdutoRepositoryPostgres.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("3");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
         assertThat(repository.inserir(new Produto(900_001, new BigDecimal("59.90"), 0))).isTrue();
         assertThat(repository.buscar(900_001).orElseThrow().getPreco())
                 .isEqualByComparingTo("59.90");
+    }
+
+    @Test
+    void saidaAcimaDoSaldoRetorna200EPersisteNoPostgres() throws Exception {
+        int codigo = 900_002;
+        assertThat(repository.inserir(new Produto(codigo, BigDecimal.ONE, 5))).isTrue();
+
+        mvc.perform(
+                        put("/loja/produto/{codigo}/saida", codigo)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"quantidade\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estoque").value(-5));
+        assertThat(repository.buscar(codigo).orElseThrow().getEstoque()).isEqualTo(-5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void tabelaRecusaPrecoNaoPositivo(int preco) {
+        var produto = new Produto(900_003, BigDecimal.valueOf(preco), -5);
+        assertThatThrownBy(() -> repository.inserir(produto))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("produto_preco_check");
     }
 }

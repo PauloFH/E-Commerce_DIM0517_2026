@@ -278,22 +278,41 @@ class ProdutoApiTests {
     }
 
     @Test
-    void saidaMaiorQueOEstoqueRetorna400SemAlteracao() throws Exception {
+    void saidaMaiorQueOEstoqueRetorna200ComSaldoNegativo() throws Exception {
         int codigo = CODIGOS.incrementAndGet();
-        cadastrar(codigo, 15);
-        saida(codigo, "{\"quantidade\":16}")
+        cadastrar(codigo, 5);
+        saida(codigo, "{\"quantidade\":10}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value(codigo))
+                .andExpect(jsonPath("$.estoque").value(-5));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(jsonPath("$.estoque").value(-5));
+    }
+
+    @Test
+    void saidaAbaixoDoLimiteRetorna400SemAlterar() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        cadastrar(codigo, 0);
+        saida(codigo, "{\"quantidade\":2147483647}").andExpect(status().isOk());
+        saida(codigo, "{\"quantidade\":1}").andExpect(status().isOk());
+
+        saida(codigo, "{\"quantidade\":1}")
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Estoque insuficiente. Disponível: 15."))
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.insuficiente"))
-                .andExpect(jsonPath("$.argumentos[0]").value(15))
-                .andExpect(jsonPath("$.argumentos[1]").value(codigo));
-        saida(codigo, "{\"quantidade\":16}", "en")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Insufficient stock. Available: 15."))
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.insuficiente"));
+                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.limite.excedido"));
         mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
-                .andExpect(jsonPath("$.estoque").value(15));
+                .andExpect(jsonPath("$.estoque").value(Integer.MIN_VALUE));
+    }
+
+    @Test
+    void saidaComQuantidadeZeroRetorna400SemAlterar() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        cadastrar(codigo, 5);
+        saida(codigo, "{\"quantidade\":0}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("quantidade"));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(jsonPath("$.estoque").value(5));
     }
 
     @Test

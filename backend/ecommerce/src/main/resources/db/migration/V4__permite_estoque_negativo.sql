@@ -1,0 +1,3 @@
+ALTER TABLE produto DROP CONSTRAINT produto_estoque_check;
+
+ALTER TABLE movimento_estoque DROP CONSTRAINT movimento_estoque_estoque_resultante_check;

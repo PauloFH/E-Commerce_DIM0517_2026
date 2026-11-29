@@ -39,7 +39,8 @@ export function lerProdutosDoStorage(json: string | null | undefined): MapaProdu
       if (!d || typeof d !== 'object' || !inteiroPositivo(d.codigo) || !numeroValido(d.vistoEm)) continue
       const p: ProdutoConhecido = { codigo: d.codigo, vistoEm: d.vistoEm }
       if (numeroValido(d.preco)) p.preco = d.preco
-      if (numeroValido(d.estoque)) p.estoque = d.estoque
+      // a saída pode deixar o estoque negativo, e ele precisa continuar como esgotado depois de recarregar
+      if (Number.isInteger(d.estoque)) p.estoque = d.estoque as number
       mapa[p.codigo] = p
     }
     return mapa

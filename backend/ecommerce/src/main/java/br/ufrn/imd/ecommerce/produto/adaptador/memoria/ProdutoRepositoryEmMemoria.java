@@ -47,6 +47,21 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
         return resultado;
     }
 
+    /** {@inheritDoc} Substitui o produto somente após calcular o novo estoque. */
+    @Override
+    public synchronized Optional<Integer> subtrairEstoque(Integer codigo, int quantidade) {
+        Produto produto = produtos.get(codigo);
+        Optional<Integer> resultado = Optional.empty();
+
+        if (produto != null) {
+            int estoque = Math.subtractExact(produto.getEstoque(), quantidade);
+            produtos.put(codigo, new Produto(codigo, produto.getPreco(), estoque));
+            resultado = Optional.of(estoque);
+        }
+
+        return resultado;
+    }
+
     /** {@inheritDoc} Confere todos os itens antes de publicar qualquer alteração. */
     @Override
     public synchronized ResultadoBaixa baixarEstoque(Map<Integer, Integer> quantidadesPorCodigo) {

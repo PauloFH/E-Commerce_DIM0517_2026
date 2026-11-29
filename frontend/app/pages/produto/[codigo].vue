@@ -36,6 +36,7 @@ if (consulta.value?.falha === 404) throw createError({ statusCode: 404, fatal: t
 const estoque = computed(() => consulta.value?.estoque)
 const selo = computed(() => seloEstoque(estoque.value))
 const esgotado = computed(() => selo.value === 'esgotado')
+const maximoCompra = computed(() => Math.max(0, estoque.value ?? 0))
 const preco = computed(() => produtos.value.find(p => p.codigo === codigo.value)?.preco)
 const quantidade = ref(esgotado.value ? 0 : 1)
 const adicionado = ref(false)
@@ -48,8 +49,9 @@ onNuxtReady(() => {
   }, { immediate: true })
 })
 
-watch(estoque, (novo) => {
-  quantidade.value = limitarQuantidade(quantidade.value, novo ? 1 : 0, novo ?? 0, novo ? 1 : 0)
+watch(maximoCompra, (maximo) => {
+  const minimo = maximo > 0 ? 1 : 0
+  quantidade.value = limitarQuantidade(quantidade.value, minimo, maximo, minimo)
 })
 watch(codigo, () => {
   adicionado.value = false
@@ -148,7 +150,7 @@ useHead({ title: () => `${titulo.value} · kompraki` })
               <KQuantidade
                 v-model="quantidade"
                 :min="esgotado ? 0 : 1"
-                :max="estoque"
+                :max="maximoCompra"
                 :disabled="esgotado"
               />
               <span class="caption limite">

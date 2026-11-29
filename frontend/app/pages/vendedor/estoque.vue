@@ -141,8 +141,6 @@ async function repor() {
   }
 }
 
-const estoqueInsuficiente = (n: number): ErroCampo => ({ chave: 'paginas.estoque.erros.estoqueInsuficiente', params: { n } })
-
 function pedirBaixa() {
   if (!produto.value) return
   limparMensagens()
@@ -152,10 +150,6 @@ function pedirBaixa() {
     return
   }
   const { codigo: numero, estoque: antes } = produto.value
-  if (resultado.valor > antes) {
-    erroQuantidade.value = estoqueInsuficiente(antes)
-    return
-  }
   pendente.value = { codigo: numero, quantidade: resultado.valor, antes, depois: antes - resultado.valor }
 }
 
@@ -168,25 +162,20 @@ async function confirmarBaixa() {
     const { estoque: depois } = await darSaida(baixa.codigo, baixa.quantidade)
     produto.value = { codigo: baixa.codigo, estoque: depois }
     registrar({ codigo: baixa.codigo, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: baixa.antes, depois }
+    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: depois + baixa.quantidade, depois }
     quantidadeBaixa.value = ''
     motivo.value = 'perda'
   }
   catch (erro) {
-    if ((erro as ProblemDetail).status !== 400) {
-      tratarFalha(erro, baixa.codigo)
+    const problema = erro as ProblemDetail
+    if (problema.codigoErro === 'produto.estoque.limite.excedido') {
+      erroQuantidade.value = { chave: 'paginas.estoque.erros.saldoLimite' }
+    }
+    else if (problema.status === 400 && problema.erros?.some(campo => campo.campo === 'quantidade')) {
+      erroQuantidade.value = { chave: 'paginas.estoque.erros.quantidadeInvalida' }
     }
     else {
-      // o detail do 400 ainda é chave crua (#4); com a quantidade válida aqui, só pode ser estoque que mudou
-      try {
-        const { estoque } = await consultarEstoque(baixa.codigo)
-        produto.value = { codigo: baixa.codigo, estoque }
-        registrar({ codigo: baixa.codigo, estoque })
-        erroQuantidade.value = estoqueInsuficiente(estoque)
-      }
-      catch (falhaConsulta) {
-        tratarFalha(falhaConsulta, baixa.codigo)
-      }
+      tratarFalha(erro, baixa.codigo)
     }
   }
   finally {
@@ -284,7 +273,10 @@ onMounted(() => {
             <dt class="caption">
               {{ t('paginas.estoque.resumo.estoque') }}
             </dt>
-            <dd class="heading-sm">
+            <dd
+              class="heading-sm"
+              :class="{ 'saldo-negativo': produto.estoque < 0 }"
+            >
               {{ t('paginas.estoque.resumo.unidades', produto.estoque) }}
             </dd>
           </div>
@@ -363,9 +355,17 @@ onMounted(() => {
               v-if="pendente"
               class="conteudo-aba pilha"
             >
-              <KAlert tipo="atencao">
-                {{ t('paginas.estoque.confirmacao', { ...pendente, n: pendente.quantidade }) }}
-              </KAlert>
+              <div class="avisos">
+                <KAlert tipo="atencao">
+                  {{ t('paginas.estoque.confirmacao', { ...pendente, n: pendente.quantidade }) }}
+                </KAlert>
+                <KAlert
+                  v-if="pendente.depois < 0"
+                  tipo="atencao"
+                >
+                  {{ t('paginas.estoque.avisoSaldoNegativo') }}
+                </KAlert>
+              </div>
               <p class="caption">
                 {{ t('paginas.estoque.motivoInformativo', { motivo: t(`paginas.estoque.motivos.${motivo}`) }) }}
               </p>
@@ -489,6 +489,7 @@ onMounted(() => {
 
 .resumo dt { color: var(--color-text-secondary); }
 .resumo dd { margin: 0; }
+.saldo-negativo { color: var(--color-text-danger-strong); }
 
 .abas {
   display: flex;
@@ -535,6 +536,8 @@ onMounted(() => {
   background: var(--color-bg-info);
   color: var(--color-text-brand);
 }
+
+.avisos { display: grid; gap: var(--spacing-2); width: 100%; }
 
 .botoes { display: flex; flex-wrap: wrap; gap: var(--spacing-3); }
 

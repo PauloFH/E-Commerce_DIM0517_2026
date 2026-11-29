@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,7 +30,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +44,7 @@ class ProdutoServiceTests {
     private static ValidatorFactory factory;
     private ProdutoService service;
     private static final Instant INSTANTE = Instant.parse("2026-03-04T05:06:07.123456Z");
-    private final List<Object> eventos = new ArrayList<>();
+    private final List<Object> eventos = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeAll
     static void criarValidator() {
@@ -70,10 +70,10 @@ class ProdutoServiceTests {
     void publicaSomenteAsMovimentacoesConcluidas() {
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, 10));
-        service.saida(new MovimentoEstoqueDto(1, 3));
+        service.saida(new MovimentoEstoqueDto(1, 13));
 
-        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 8)))
-                .isInstanceOf(DadosInvalidosException.class);
+        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 0)))
+                .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(2, 1)))
                 .isInstanceOf(ProdutoNaoEncontradoException.class);
         assertThat(eventos)
@@ -82,7 +82,7 @@ class ProdutoServiceTests {
                 .isEqualTo(
                         List.of(
                                 new EstoqueEntrou(null, 1, 10, 10, INSTANTE),
-                                new EstoqueSaiu(null, 1, 3, 7, INSTANTE)));
+                                new EstoqueSaiu(null, 1, 13, -3, INSTANTE)));
         assertThat(eventos)
                 .extracting(e ->
                         e instanceof EstoqueEntrou entrou ? entrou.id() : ((EstoqueSaiu) e).id())
@@ -157,16 +157,23 @@ class ProdutoServiceTests {
     }
 
     @Test
-    void saidaMaiorQueOEstoqueFalhaSemAlterar() {
+    void saidaMaiorQueOEstoquePersisteSaldoNegativo() {
+        cadastrarComEstoque(1, "1", 5);
+        assertThat(service.saida(new MovimentoEstoqueDto(1, 10))).isEqualTo(-5);
+        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(-5);
+    }
+
+    @Test
+    void saidaAbaixoDoLimiteFalhaSemAlterar() {
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
-        service.entrada(new MovimentoEstoqueDto(1, 15));
-        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 16)))
+        service.saida(new MovimentoEstoqueDto(1, Integer.MAX_VALUE));
+        service.saida(new MovimentoEstoqueDto(1, 1));
+
+        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 1)))
                 .isInstanceOf(DadosInvalidosException.class)
-                .hasMessage("produto.estoque.insuficiente")
-                .satisfies(e ->
-                        assertThat(((DadosInvalidosException) e).getArgumentos())
-                                .containsExactly(15, 1));
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(15);
+                .hasMessage("produto.estoque.limite.excedido");
+        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque())
+                .isEqualTo(Integer.MIN_VALUE);
     }
 
     @Test
@@ -300,29 +307,21 @@ class ProdutoServiceTests {
 
     @Test
     @Timeout(15)
-    void saidasConcorrentesNuncaDeixamEstoqueNegativo() throws Exception {
+    void saidasConcorrentesContabilizamTodasAsUnidades() throws Exception {
         int inicial = 1000;
         int quantidade = 3;
         int threads = 16;
+        int saidasPorThread = 100;
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, inicial));
         var largada = new CountDownLatch(1);
-        var sucessos = new AtomicInteger();
-        var estoqueNegativo = new AtomicBoolean();
         List<Callable<Void>> tarefas = new ArrayList<>();
 
         for (int i = 0; i < threads; i++) {
             tarefas.add(() -> {
                 largada.await();
-                for (int j = 0; j < 100; j++) {
-                    try {
-                        if (service.saida(new MovimentoEstoqueDto(1, quantidade)) < 0) {
-                            estoqueNegativo.set(true);
-                        }
-                        sucessos.incrementAndGet();
-                    } catch (DadosInvalidosException esperada) {
-                        // estoque esgotado: a saída é recusada
-                    }
+                for (int j = 0; j < saidasPorThread; j++) {
+                    service.saida(new MovimentoEstoqueDto(1, quantidade));
                 }
                 return null;
             });
@@ -337,9 +336,7 @@ class ProdutoServiceTests {
         }
 
         int estoqueFinal = service.consultar(new BuscarProdutoDto(1)).getEstoque();
-        assertThat(estoqueNegativo).isFalse();
-        assertThat(estoqueFinal).isGreaterThanOrEqualTo(0);
-        assertThat(sucessos.get() * quantidade + estoqueFinal).isEqualTo(inicial);
+        assertThat(estoqueFinal).isEqualTo(inicial - threads * saidasPorThread * quantidade);
     }
 
     @ParameterizedTest
