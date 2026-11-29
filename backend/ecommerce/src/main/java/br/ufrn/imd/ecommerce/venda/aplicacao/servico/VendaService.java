@@ -16,17 +16,20 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 /** Casos de uso de venda, independentes de Spring e do armazenamento de produtos. */
 public final class VendaService {
     private final BaixaDeEstoque baixaDeEstoque;
     private final Validator validator;
     private final PublicadorDeEventos publicador;
+    private final Clock relogio;
 
     /**
      * Cria o serviço fora do Spring com o Validator padrão do Jakarta Validation, compartilhado por
@@ -54,12 +57,22 @@ public final class VendaService {
         this(baixaDeEstoque, validator, evento -> {});
     }
 
-    /** Cria o serviço com publicador de eventos. */
+    /** Cria o serviço com publicador de eventos e relógio UTC do sistema. */
     public VendaService(
             BaixaDeEstoque baixaDeEstoque, Validator validator, PublicadorDeEventos publicador) {
+        this(baixaDeEstoque, validator, publicador, Clock.systemUTC());
+    }
+
+    /** Cria o serviço com o relógio que marca o instante das vendas publicadas. */
+    public VendaService(
+            BaixaDeEstoque baixaDeEstoque,
+            Validator validator,
+            PublicadorDeEventos publicador,
+            Clock relogio) {
         this.baixaDeEstoque = Objects.requireNonNull(baixaDeEstoque);
         this.validator = Objects.requireNonNull(validator);
         this.publicador = Objects.requireNonNull(publicador);
+        this.relogio = Objects.requireNonNull(relogio);
     }
 
     /** Lista de itens validada como um todo, para os erros apontarem a linha, como itens[1]. */
@@ -115,12 +128,14 @@ public final class VendaService {
 
         publicador.publicar(
                 new VendaRealizada(
+                        UUID.randomUUID(),
                         total,
                         vendidos.stream()
                                 .map(item ->
                                         new VendaRealizada.Item(
                                                 item.codigo(), item.quantidade(), item.estoque()))
-                                .toList()));
+                                .toList(),
+                        relogio.instant()));
         return new ResultadoVenda(total, List.copyOf(vendidos));
     }
 }

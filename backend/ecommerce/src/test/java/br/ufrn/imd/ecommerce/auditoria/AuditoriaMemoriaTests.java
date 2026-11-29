@@ -16,14 +16,31 @@ import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.VendaRequest;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.Scenario;
 
 @ApplicationModuleTest(extraIncludes = {"produto", "venda", "compartilhado"})
 class AuditoriaMemoriaTests {
+    private static final Instant OPERACAO = Instant.parse("2026-03-04T05:06:07.123456Z");
+
+    @TestConfiguration
+    static class RelogioFixo {
+        @Bean
+        @Primary
+        Clock relogioFixo() {
+            return Clock.fixed(OPERACAO, ZoneOffset.UTC);
+        }
+    }
+
     @Autowired private ProdutoApi produtos;
     @Autowired private VendaApi vendas;
     @Autowired private MovimentosEmMemoria movimentos;
@@ -57,5 +74,8 @@ class AuditoriaMemoriaTests {
                         tuple(Tipo.ENTRADA, 321, 10, 10),
                         tuple(Tipo.SAIDA, 321, 2, 8),
                         tuple(Tipo.VENDA, 321, 3, 5));
+        assertThat(movimentos.consultar())
+                .extracting(MovimentoEstoque::instante)
+                .containsOnly(OPERACAO);
     }
 }
