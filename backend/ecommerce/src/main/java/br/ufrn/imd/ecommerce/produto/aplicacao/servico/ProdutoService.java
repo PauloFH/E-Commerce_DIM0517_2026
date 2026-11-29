@@ -147,21 +147,29 @@ public final class ProdutoService implements BaixaDeEstoque {
     }
 
     /**
-     * Baixa estoque atomicamente; o estoque nunca fica negativo.
+     * Registra uma saída de estoque atomicamente, inclusive quando o saldo fica negativo.
      *
      * @param dados código e quantidade em unidades
      * @return estoque após a saída
      * @throws ConstraintViolationException se algum campo for inválido
      * @throws ProdutoNaoEncontradoException se o produto não existir
-     * @throws DadosInvalidosException se a entrada for nula ou a quantidade exceder o estoque
+     * @throws DadosInvalidosException se a entrada for nula ou o estoque exceder o limite inteiro
      */
     public Integer saida(MovimentoEstoqueDto dados) {
         validar(dados);
+        Integer estoque;
 
-        Integer estoque =
-                baixarItens(Map.of(dados.codigo(), dados.quantidade()))
-                        .get(dados.codigo())
-                        .estoque();
+        try {
+            estoque =
+                    repository
+                            .subtrairEstoque(dados.codigo(), dados.quantidade())
+                            .orElseThrow(() ->
+                                    new ProdutoNaoEncontradoException(
+                                            "produto.nao.encontrado", dados.codigo()));
+        } catch (ArithmeticException exception) {
+            throw new DadosInvalidosException("produto.estoque.limite.excedido", dados.codigo());
+        }
+
         publicador.publicar(
                 new EstoqueSaiu(
                         UUID.randomUUID(),

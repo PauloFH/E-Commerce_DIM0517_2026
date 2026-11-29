@@ -17,8 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Armazenamento em PostgreSQL. A consistência do estoque fica com o banco, sem lock na aplicação: a
- * soma é um único UPDATE e a baixa trava as linhas com {@code ORDER BY codigo FOR UPDATE} em ordem
- * de código, o que vale entre instâncias da API e evita deadlock.
+ * entrada e a saída usam um único UPDATE cada. A venda trava as linhas com {@code ORDER BY codigo
+ * FOR UPDATE} em ordem de código, o que vale entre instâncias da API e evita deadlock.
  */
 public final class ProdutoRepositoryPostgres implements ProdutoRepository {
     private static final String ESTOURO_NUMERICO = "22003";
@@ -56,13 +56,24 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
     /** {@inheritDoc} O estouro do integer vira {@link ArithmeticException}, sem alterar a linha. */
     @Override
     public Optional<Integer> somarEstoque(Integer codigo, int quantidade) {
+        return ajustarEstoque(
+                codigo,
+                quantidade,
+                "UPDATE produto SET estoque = estoque + ? WHERE codigo = ?" + " RETURNING estoque");
+    }
+
+    /** {@inheritDoc} O estouro do integer vira {@link ArithmeticException}, sem alterar a linha. */
+    @Override
+    public Optional<Integer> subtrairEstoque(Integer codigo, int quantidade) {
+        return ajustarEstoque(
+                codigo,
+                quantidade,
+                "UPDATE produto SET estoque = estoque - ? WHERE codigo = ?" + " RETURNING estoque");
+    }
+
+    private Optional<Integer> ajustarEstoque(Integer codigo, int quantidade, String comando) {
         try {
-            return jdbc.sql(
-                            "UPDATE produto SET estoque = estoque + ? WHERE codigo = ?"
-                                    + " RETURNING estoque")
-                    .params(quantidade, codigo)
-                    .query(Integer.class)
-                    .optional();
+            return jdbc.sql(comando).params(quantidade, codigo).query(Integer.class).optional();
         } catch (DataAccessException e) {
             if (e.getRootCause() instanceof SQLException sql
                     && ESTOURO_NUMERICO.equals(sql.getSQLState())) {

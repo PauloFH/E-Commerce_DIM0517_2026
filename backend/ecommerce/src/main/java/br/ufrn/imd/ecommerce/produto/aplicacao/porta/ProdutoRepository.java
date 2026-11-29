@@ -37,6 +37,16 @@ public interface ProdutoRepository {
     Optional<Integer> somarEstoque(Integer codigo, int quantidade);
 
     /**
+     * Subtrai unidades atomicamente e permite saldo negativo. Em caso de estouro, preserva o saldo.
+     *
+     * @param codigo identificador
+     * @param quantidade unidades positivas a subtrair
+     * @return novo estoque ou vazio se o produto não existe
+     * @throws ArithmeticException se o estoque ficar abaixo de Integer.MIN_VALUE
+     */
+    Optional<Integer> subtrairEstoque(Integer codigo, int quantidade);
+
+    /**
      * Baixa todos os itens ou nenhum; mapa vazio é uma operação bem-sucedida. Se algum código não
      * existe, o resultado é {@code ProdutoInexistente} do primeiro código inexistente na ordem de
      * iteração do mapa, mesmo que outro item esteja sem estoque; senão, {@code EstoqueInsuficiente}
