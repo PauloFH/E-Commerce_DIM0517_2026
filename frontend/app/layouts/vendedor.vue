@@ -3,7 +3,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div>
+  <div class="layout-raiz">
     <a
       href="#conteudo"
       class="visually-hidden pular"
@@ -24,6 +24,7 @@ const { t } = useI18n()
 
 <style scoped>
 .area {
+  flex: 1;
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-8);

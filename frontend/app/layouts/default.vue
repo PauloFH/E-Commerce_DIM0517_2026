@@ -3,7 +3,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div>
+  <div class="layout-raiz">
     <a
       href="#conteudo"
       class="visually-hidden pular"
@@ -21,6 +21,7 @@ const { t } = useI18n()
 
 <style scoped>
 .principal {
+  flex: 1;
   padding-block: var(--spacing-8) var(--spacing-12);
 }
 </style>
