@@ -21,6 +21,9 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -41,6 +44,7 @@ class VendaServiceTests {
     private static ValidatorFactory factory;
     private ProdutoService produtos;
     private VendaService service;
+    private static final Instant INSTANTE = Instant.parse("2026-03-04T05:06:07.123456Z");
     private final List<Object> eventos = new ArrayList<>();
 
     @BeforeAll
@@ -56,7 +60,12 @@ class VendaServiceTests {
     @BeforeEach
     void criarServicosSemSpring() {
         produtos = new ProdutoService(new ProdutoRepositoryEmMemoria(), factory.getValidator());
-        service = new VendaService(produtos, factory.getValidator(), eventos::add);
+        service =
+                new VendaService(
+                        produtos,
+                        factory.getValidator(),
+                        eventos::add,
+                        Clock.fixed(INSTANTE, ZoneOffset.UTC));
     }
 
     @Test
@@ -67,10 +76,16 @@ class VendaServiceTests {
         assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(123, 6))))
                 .isInstanceOf(DadosInvalidosException.class);
         assertThat(eventos)
-                .containsExactly(
-                        new VendaRealizada(
-                                new BigDecimal("7.50"),
-                                List.of(new VendaRealizada.Item(123, 3, 5))));
+                .usingRecursiveComparison()
+                .ignoringFields("id")
+                .isEqualTo(
+                        List.of(
+                                new VendaRealizada(
+                                        null,
+                                        new BigDecimal("7.50"),
+                                        List.of(new VendaRealizada.Item(123, 3, 5)),
+                                        INSTANTE)));
+        assertThat(((VendaRealizada) eventos.get(0)).id()).isNotNull();
     }
 
     @Test

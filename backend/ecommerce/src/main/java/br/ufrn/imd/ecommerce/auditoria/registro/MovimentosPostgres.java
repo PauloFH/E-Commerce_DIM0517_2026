@@ -1,12 +1,13 @@
 package br.ufrn.imd.ecommerce.auditoria.registro;
 
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Persiste os movimentos na transação do listener que recebeu o evento. */
+/** Persiste os movimentos na transação do listener; o movimento já gravado é ignorado. */
 @Component
 @Profile("postgres")
 class MovimentosPostgres implements Movimentos {
@@ -17,21 +18,29 @@ class MovimentosPostgres implements Movimentos {
     }
 
     @Override
-    public void registrar(List<MovimentoEstoque> movimentos) {
+    public List<MovimentoEstoque> registrar(List<MovimentoEstoque> movimentos) {
+        List<MovimentoEstoque> gravados = new ArrayList<>();
         for (MovimentoEstoque movimento : movimentos) {
-            jdbc.sql(
-                            """
-                            INSERT INTO movimento_estoque
-                                (tipo, codigo, quantidade, estoque_resultante, instante)
-                            VALUES (?, ?, ?, ?, ?)
-                            """)
-                    .params(
-                            movimento.tipo().name(),
-                            movimento.codigo(),
-                            movimento.quantidade(),
-                            movimento.estoqueResultante(),
-                            movimento.instante().atOffset(ZoneOffset.UTC))
-                    .update();
+            int linhas =
+                    jdbc.sql(
+                                    """
+                                    INSERT INTO movimento_estoque
+                                        (evento_id, tipo, codigo, quantidade, estoque_resultante, instante)
+                                    VALUES (?, ?, ?, ?, ?, ?)
+                                    ON CONFLICT (evento_id, codigo) DO NOTHING
+                                    """)
+                            .params(
+                                    movimento.eventoId(),
+                                    movimento.tipo().name(),
+                                    movimento.codigo(),
+                                    movimento.quantidade(),
+                                    movimento.estoqueResultante(),
+                                    movimento.instante().atOffset(ZoneOffset.UTC))
+                            .update();
+            if (linhas > 0) {
+                gravados.add(movimento);
+            }
         }
+        return gravados;
     }
 }

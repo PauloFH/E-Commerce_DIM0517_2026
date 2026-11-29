@@ -17,6 +17,9 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,6 +43,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ProdutoServiceTests {
     private static ValidatorFactory factory;
     private ProdutoService service;
+    private static final Instant INSTANTE = Instant.parse("2026-03-04T05:06:07.123456Z");
     private final List<Object> eventos = new ArrayList<>();
 
     @BeforeAll
@@ -56,7 +60,10 @@ class ProdutoServiceTests {
     void criarServicoSemSpring() {
         service =
                 new ProdutoService(
-                        new ProdutoRepositoryEmMemoria(), factory.getValidator(), eventos::add);
+                        new ProdutoRepositoryEmMemoria(),
+                        factory.getValidator(),
+                        eventos::add,
+                        Clock.fixed(INSTANTE, ZoneOffset.UTC));
     }
 
     @Test
@@ -69,7 +76,18 @@ class ProdutoServiceTests {
                 .isInstanceOf(DadosInvalidosException.class);
         assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(2, 1)))
                 .isInstanceOf(ProdutoNaoEncontradoException.class);
-        assertThat(eventos).containsExactly(new EstoqueEntrou(1, 10, 10), new EstoqueSaiu(1, 3, 7));
+        assertThat(eventos)
+                .usingRecursiveComparison()
+                .ignoringFields("id")
+                .isEqualTo(
+                        List.of(
+                                new EstoqueEntrou(null, 1, 10, 10, INSTANTE),
+                                new EstoqueSaiu(null, 1, 3, 7, INSTANTE)));
+        assertThat(eventos)
+                .extracting(e ->
+                        e instanceof EstoqueEntrou entrou ? entrou.id() : ((EstoqueSaiu) e).id())
+                .doesNotContainNull()
+                .doesNotHaveDuplicates();
     }
 
     @Test
