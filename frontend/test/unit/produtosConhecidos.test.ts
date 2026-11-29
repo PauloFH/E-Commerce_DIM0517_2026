@@ -15,6 +15,11 @@ describe('produtosConhecidos', () => {
     expect(listar(mapa).map(p => p.codigo)).toEqual([2, 3, 1])
   })
 
+  it('mantém o estoque negativo salvo, para o produto continuar esgotado ao recarregar', () => {
+    const json = JSON.stringify({ 7: { codigo: 7, estoque: -5, vistoEm: 10 }, 8: { codigo: 8, estoque: 2.5, vistoEm: 10 } })
+    expect(lerProdutosDoStorage(json)).toEqual({ 7: { codigo: 7, estoque: -5, vistoEm: 10 }, 8: { codigo: 8, vistoEm: 10 } })
+  })
+
   it('lê o storage e tolera lixo', () => {
     const json = JSON.stringify({ 1: { codigo: 1, preco: 9.9, vistoEm: 10 }, 2: { codigo: 'x' }, 3: null })
     expect(lerProdutosDoStorage(json)).toEqual({ 1: { codigo: 1, preco: 9.9, vistoEm: 10 } })
