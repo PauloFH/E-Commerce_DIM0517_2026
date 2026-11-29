@@ -10,11 +10,11 @@ import br.ufrn.imd.ecommerce.auditoria.registro.MovimentosEmMemoria;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.VendaRequest;
+import jakarta.validation.ConstraintViolationException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,21 +50,29 @@ class AuditoriaMemoriaTests {
         produtos.cadastrar(new CadastrarProdutoRequest(321, new BigDecimal("2.50")));
         produtos.entrada(321, new MovimentoEstoqueRequest(10));
         produtos.saida(321, new MovimentoEstoqueRequest(2));
-        assertThatThrownBy(() -> produtos.saida(321, new MovimentoEstoqueRequest(9)))
-                .isInstanceOf(DadosInvalidosException.class);
+        assertThatThrownBy(() -> produtos.saida(321, new MovimentoEstoqueRequest(0)))
+                .isInstanceOf(ConstraintViolationException.class);
 
         var pedido =
                 new VendaRequest(
                         List.of(new ItemVendaRequest(321, 1), new ItemVendaRequest(321, 2)));
 
         scenario.stimulate(tx -> vendas.vender(pedido))
-                .andWaitForStateChange(movimentos::consultar, registros -> registros.size() >= 3)
+                .andWaitForStateChange(
+                        movimentos::consultar,
+                        registros ->
+                                registros.stream()
+                                                .filter(registro -> registro.codigo() == 321)
+                                                .count()
+                                        == 3)
                 .andVerifyEvents(eventos ->
                         assertThat(eventos.ofType(VendaRealizada.class))
                                 .extracting(VendaRealizada::itens)
                                 .containsExactly(List.of(new VendaRealizada.Item(321, 3, 5))));
 
-        assertThat(movimentos.consultar())
+        var registros = movimentos.consultar();
+        assertThat(registros)
+                .filteredOn(registro -> registro.codigo() == 321)
                 .extracting(
                         MovimentoEstoque::tipo,
                         MovimentoEstoque::codigo,
@@ -74,8 +82,26 @@ class AuditoriaMemoriaTests {
                         tuple(Tipo.ENTRADA, 321, 10, 10),
                         tuple(Tipo.SAIDA, 321, 2, 8),
                         tuple(Tipo.VENDA, 321, 3, 5));
-        assertThat(movimentos.consultar())
+        assertThat(registros)
+                .filteredOn(registro -> registro.codigo() == 321)
                 .extracting(MovimentoEstoque::instante)
                 .containsOnly(OPERACAO);
+    }
+
+    @Test
+    void registraSaldoNegativoDaSaida(Scenario scenario) {
+        produtos.cadastrar(new CadastrarProdutoRequest(322, BigDecimal.ONE));
+
+        scenario.stimulate(tx -> produtos.saida(322, new MovimentoEstoqueRequest(5)))
+                .andWaitForStateChange(
+                        movimentos::consultar,
+                        registros ->
+                                registros.stream().anyMatch(registro -> registro.codigo() == 322))
+                .andVerify(registros ->
+                        assertThat(registros)
+                                .filteredOn(registro -> registro.codigo() == 322)
+                                .extracting(
+                                        MovimentoEstoque::tipo, MovimentoEstoque::estoqueResultante)
+                                .containsExactly(tuple(Tipo.SAIDA, -5)));
     }
 }

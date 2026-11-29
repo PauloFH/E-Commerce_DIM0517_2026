@@ -79,8 +79,13 @@ class ProdutoOpenApiTests {
                                         "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].schema['$ref']")
                                 .value("#/components/schemas/EstoqueDto"))
                 .andExpect(
-                        jsonPath("$.paths['/loja/produto/{codigo}/saida'].put.responses['400']")
-                                .exists())
+                        jsonPath(
+                                        "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].example.estoque")
+                                .value(-5))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto/{codigo}/saida'].put.responses['400'].description")
+                                .value("Saída inválida ou limite de estoque excedido"))
                 .andExpect(
                         jsonPath("$.paths['/loja/produto/{codigo}/saida'].put.responses['404']")
                                 .exists())

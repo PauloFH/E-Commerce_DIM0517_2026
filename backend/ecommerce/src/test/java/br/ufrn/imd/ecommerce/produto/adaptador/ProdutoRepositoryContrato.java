@@ -49,6 +49,25 @@ public abstract class ProdutoRepositoryContrato {
     }
 
     @Test
+    void subtraiAlemDoSaldoEContinuaRecusandoVendaEmLote() {
+        assertThat(repository.subtrairEstoque(99, 10)).isEmpty();
+        assertThat(repository.subtrairEstoque(2, 95)).contains(5);
+        assertThat(repository.subtrairEstoque(2, 10)).contains(-5);
+        assertThat(repository.baixarEstoque(Map.of(1, 1, 2, 1)))
+                .isEqualTo(new ResultadoBaixa.EstoqueInsuficiente(2, -5));
+        assertEstoques(100, -5);
+    }
+
+    @Test
+    void subtraiAteOLimiteEPreservaSaldoEmCasoDeEstouro() {
+        repository.inserir(new Produto(3, BigDecimal.ONE, -1));
+        assertThat(repository.subtrairEstoque(3, Integer.MAX_VALUE)).contains(Integer.MIN_VALUE);
+        assertThatThrownBy(() -> repository.subtrairEstoque(3, 1))
+                .isInstanceOf(ArithmeticException.class);
+        assertThat(repository.buscar(3).orElseThrow().getEstoque()).isEqualTo(Integer.MIN_VALUE);
+    }
+
+    @Test
     void baixaTudoOuNada() {
         Map<Integer, Integer> quantidades = new LinkedHashMap<>();
         quantidades.put(1, 10);

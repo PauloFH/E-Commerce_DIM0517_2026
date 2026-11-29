@@ -9,6 +9,7 @@ import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
@@ -187,6 +188,35 @@ class AuditoriaPostgresTests {
                                         .query(Long.class)
                                         .single())
                         .isEqualTo(2);
+            }
+        }
+    }
+
+    @Test
+    void migrationV4PreservaHistoricoERegistraSaldosNegativos() {
+        try (var banco = new PostgreSQLContainer("postgres:18-alpine")) {
+            banco.start();
+
+            try (var aplicacao = iniciar(banco, "--spring.flyway.target=3")) {
+                var produtos = aplicacao.getBean(ProdutoApi.class);
+                var jdbc = aplicacao.getBean(JdbcClient.class);
+                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE));
+                produtos.entrada(1, new MovimentoEstoqueRequest(5));
+                await().untilAsserted(() ->
+                        assertThat(movimentos(jdbc)).containsExactly("ENTRADA:1:5:5"));
+            }
+
+            try (var aplicacao = iniciar(banco)) {
+                var produtos = aplicacao.getBean(ProdutoApi.class);
+                var jdbc = aplicacao.getBean(JdbcClient.class);
+                assertThat(produtos.saida(1, new MovimentoEstoqueRequest(10)).getBody())
+                        .isEqualTo(new EstoqueDto(1, -5));
+                assertThat(produtos.entrada(1, new MovimentoEstoqueRequest(3)).getBody())
+                        .isEqualTo(new EstoqueDto(1, -2));
+                await().untilAsserted(() ->
+                        assertThat(movimentos(jdbc))
+                                .containsExactlyInAnyOrder(
+                                        "ENTRADA:1:5:5", "SAIDA:1:10:-5", "ENTRADA:1:3:-2"));
             }
         }
     }
