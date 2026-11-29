@@ -1,0 +1,76 @@
+name: Validação do PR
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validacao-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Validação · Backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit de merge do PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Registrar o SHA da árvore validada
+        run: |
+          printf 'Referência do PR: %s\n' "$GITHUB_REF"
+          printf 'SHA da árvore: '
+          git rev-parse 'HEAD^{tree}'
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('backend/ecommerce/pom.xml') }}
+          restore-keys: maven-
+
+      - name: Dependências
+        run: just dependencias-back
+
+      - name: Build
+        run: just build-back
+
+      - name: Testes unitários
+        run: just testar-unitarios
+
+  frontend:
+    name: Validação · Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit de merge do PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Registrar o SHA da árvore validada
+        run: |
+          printf 'Referência do PR: %s\n' "$GITHUB_REF"
+          printf 'SHA da árvore: '
+          git rev-parse 'HEAD^{tree}'
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node bun just
+
+      - name: Dependências
+        run: just instalar --frozen-lockfile
+
+      - name: Build
+        run: just build-front
+
+      - name: Testes e checagens
+        run: just verificar-front
