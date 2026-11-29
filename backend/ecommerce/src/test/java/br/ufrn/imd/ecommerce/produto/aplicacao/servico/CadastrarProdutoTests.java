@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.ufrn.imd.ecommerce.produto.adaptador.memoria.ProdutoRepositoryEmMemoria;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
+import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoJaExisteException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
@@ -32,12 +33,14 @@ class CadastrarProdutoTests {
     @DisplayName("rejeição de código já cadastrado")
     void rejeitaCodigoJaCadastrado() {
         service.cadastrar(new CadastrarProdutoDto(123, new BigDecimal("59.90")));
+        service.entrada(new MovimentoEstoqueDto(123, 15));
 
         assertThatThrownBy(() ->
                         service.cadastrar(new CadastrarProdutoDto(123, new BigDecimal("10.00"))))
                 .isInstanceOf(ProdutoJaExisteException.class)
                 .hasMessage("produto.ja.existe");
-        assertThat(service.consultar(new BuscarProdutoDto(123)).getPreco())
-                .isEqualByComparingTo("59.90");
+        var existente = service.consultar(new BuscarProdutoDto(123));
+        assertThat(existente.getPreco()).isEqualByComparingTo("59.90");
+        assertThat(existente.getEstoque()).isEqualTo(15);
     }
 }
