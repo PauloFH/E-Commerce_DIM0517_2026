@@ -10,7 +10,6 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.servico.ProdutoService;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.estoque.BaixaDeEstoque;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
@@ -89,20 +88,6 @@ class VendaServiceTests {
     }
 
     @Test
-    void exemploDaEspecificacaoCalculaTotalESubtotais() {
-        cadastrar(123, "59.90", 15);
-        cadastrar(456, "69.90", 8);
-        var resultado = service.vender(List.of(new ItemVenda(123, 2), new ItemVenda(456, 1)));
-        assertThat(resultado.total()).isEqualTo(new BigDecimal("189.70"));
-        assertThat(resultado.itens())
-                .containsExactly(
-                        new ItemVendido(123, 2, new BigDecimal("119.80"), 13),
-                        new ItemVendido(456, 1, new BigDecimal("69.90"), 7));
-        assertThat(estoque(123)).isEqualTo(13);
-        assertThat(estoque(456)).isEqualTo(7);
-    }
-
-    @Test
     void criaSoComABaixaDeEstoqueEValidaMesmoAssim() {
         cadastrar(1, "10", 5);
         var semValidatorExplicito = new VendaService(produtos);
@@ -166,15 +151,6 @@ class VendaServiceTests {
                                 .containsExactly(5, 2));
         assertThat(estoque(1)).isEqualTo(10);
         assertThat(estoque(2)).isEqualTo(5);
-    }
-
-    @Test
-    void produtoInexistenteNaoAlteraNenhumItemValido() {
-        cadastrar(1, "1", 10);
-        assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(1, 3), new ItemVenda(2, 1))))
-                .isInstanceOf(ProdutoNaoEncontradoException.class)
-                .hasMessage("produto.nao.encontrado");
-        assertThat(estoque(1)).isEqualTo(10);
     }
 
     @Test

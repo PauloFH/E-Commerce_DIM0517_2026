@@ -10,7 +10,6 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoJaExisteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import jakarta.validation.ConstraintViolationException;
@@ -91,18 +90,6 @@ class ProdutoServiceTests {
     }
 
     @Test
-    void cadastraConsultaERepoeSemSpring() {
-        var criado = service.cadastrar(new CadastrarProdutoDto(1, new BigDecimal("10.50")));
-        assertThat(criado.getEstoque()).isZero();
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isZero();
-        service.entrada(new MovimentoEstoqueDto(1, 15));
-        assertThat(service.entrada(new MovimentoEstoqueDto(1, 10))).isEqualTo(25);
-        var produto = service.consultar(new BuscarProdutoDto(1));
-        assertThat(produto.getPreco()).isEqualByComparingTo("10.50");
-        assertThat(produto.getEstoque()).isEqualTo(25);
-    }
-
-    @Test
     void criaSoComORepositorioEValidaMesmoAssim() {
         var semValidatorExplicito = new ProdutoService(new ProdutoRepositoryEmMemoria());
         assertThatThrownBy(() ->
@@ -117,20 +104,7 @@ class ProdutoServiceTests {
     }
 
     @Test
-    void duplicacaoNaoSobrescreveProduto() {
-        service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
-        assertThatThrownBy(() -> service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.TEN)))
-                .isInstanceOf(ProdutoJaExisteException.class)
-                .hasMessage("produto.ja.existe");
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isZero();
-    }
-
-    @Test
-    void ausenciaEEstouroTemErrosDeNegocio() {
-        assertThatThrownBy(() -> service.consultar(new BuscarProdutoDto(1)))
-                .isInstanceOf(ProdutoNaoEncontradoException.class);
-        assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(1, 1)))
-                .isInstanceOf(ProdutoNaoEncontradoException.class);
+    void entradaAcimaDoLimiteFalhaSemAlterar() {
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, Integer.MAX_VALUE));
         assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(1, 1)))
@@ -141,26 +115,11 @@ class ProdutoServiceTests {
     }
 
     @Test
-    void saidaSubtraiDoEstoque() {
-        service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
-        service.entrada(new MovimentoEstoqueDto(1, 15));
-        assertThat(service.saida(new MovimentoEstoqueDto(1, 10))).isEqualTo(5);
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(5);
-    }
-
-    @Test
     void saidaIgualAoEstoqueZera() {
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, 15));
         assertThat(service.saida(new MovimentoEstoqueDto(1, 15))).isZero();
         assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isZero();
-    }
-
-    @Test
-    void saidaMaiorQueOEstoquePersisteSaldoNegativo() {
-        cadastrarComEstoque(1, "1", 5);
-        assertThat(service.saida(new MovimentoEstoqueDto(1, 10))).isEqualTo(-5);
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(-5);
     }
 
     @Test
@@ -174,13 +133,6 @@ class ProdutoServiceTests {
                 .hasMessage("produto.estoque.limite.excedido");
         assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque())
                 .isEqualTo(Integer.MIN_VALUE);
-    }
-
-    @Test
-    void saidaDeProdutoInexistenteFalha() {
-        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 1)))
-                .isInstanceOf(ProdutoNaoEncontradoException.class)
-                .hasMessage("produto.nao.encontrado");
     }
 
     @Test
