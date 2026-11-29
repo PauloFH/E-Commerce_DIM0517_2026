@@ -80,6 +80,7 @@
     "visaoGeral": "Overview",
     "novoProduto": "New product",
     "gerenciarEstoque": "Manage stock",
+    "estoqueCurto": "Stock",
     "voltarLoja": "Back to the store"
   },
   "erros": {

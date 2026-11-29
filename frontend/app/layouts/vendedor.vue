@@ -33,6 +33,11 @@ const { t } = useI18n()
 .principal { flex: 1; min-width: 0; }
 
 @media (max-width: 767px) {
-  .area { flex-direction: column; align-items: stretch; }
+  .area {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-5);
+    padding-block-start: 0;
+  }
 }
 </style>
