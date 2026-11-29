@@ -124,6 +124,12 @@ svg {
 }
 
 /* container de conteúdo */
+.layout-raiz {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 .container {
   width: 100%;
   max-width: 1312px;
