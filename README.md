@@ -169,9 +169,11 @@ Sem o profile, a API sobe sem datasource e não abre conexão com banco. A mesma
 
 Entradas, saídas e vendas concluídas publicam eventos de domínio. O módulo `auditoria` processa os eventos depois da confirmação da operação, registra código, quantidade em unidades, estoque resultante e instante em UTC, e escreve os movimentos no log em nível INFO. A venda gera um movimento por código, somando as quantidades repetidas. Operações recusadas não publicam eventos.
 
+Cada evento nasce com um identificador único (UUID) e com o instante da operação, preenchidos pelo serviço com um `Clock` injetável (UTC por padrão). O movimento guarda esse instante, e não o do processamento, então a ordem do histórico é a das operações mesmo com reprocessamento. A entrega dos eventos é de pelo menos uma vez, por isso o registro é idempotente: um movimento é identificado por evento e código, e reprocessar um evento já registrado não duplica nada, em memória e no PostgreSQL. Eventos gravados antes dessa mudança chegam sem id e sem instante; nesses casos a auditoria usa um UUID derivado do conteúdo do evento (estável entre reenvios) e o instante do processamento.
+
 No perfil padrão, o histórico fica em memória e o processamento é de melhor esforço. Tanto o histórico quanto a entrega de eventos dependem da instância em execução.
 
-No perfil `postgres`, o estoque e o registro da publicação (`event_publication`) são gravados na mesma transação. A auditoria grava todos os movimentos de uma operação em `movimento_estoque` e conclui a publicação em uma segunda transação. Se essa etapa falhar, a alteração do estoque continua confirmada e a publicação pendente é reenviada quando a aplicação reiniciar. As tabelas são criadas pela migration V2 do Flyway. O histórico está disponível no banco e no log.
+No perfil `postgres`, o estoque e o registro da publicação (`event_publication`) são gravados na mesma transação. A auditoria grava todos os movimentos de uma operação em `movimento_estoque` e conclui a publicação em uma segunda transação. Se essa etapa falhar, a alteração do estoque continua confirmada e a publicação pendente é reenviada quando a aplicação reiniciar. As tabelas são criadas pela migration V2 do Flyway. A V3 acrescenta `evento_id` a `movimento_estoque`, com `UNIQUE (evento_id, codigo)` e o registro feito com `INSERT ... ON CONFLICT DO NOTHING`; as linhas já existentes recebem um id gerado pelo banco. O histórico está disponível no banco e no log.
 
 ### Docker Compose
 
