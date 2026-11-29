@@ -5,6 +5,11 @@ on:
     branches: [develop]
     types: [closed]
 
+# integrações da mesma branch publicam a tag uma de cada vez, na ordem dos merges
+concurrency:
+  group: tag-build-${{ github.event.pull_request.head.ref }}
+  cancel-in-progress: false
+
 jobs:
   tag-build:
     name: Publicar tag de build
