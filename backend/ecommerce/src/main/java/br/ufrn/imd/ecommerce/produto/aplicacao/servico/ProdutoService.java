@@ -17,15 +17,18 @@ import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 /** Casos de uso de produto, independentes de Spring e do armazenamento concreto. */
 public final class ProdutoService implements BaixaDeEstoque {
     private final ProdutoRepository repository;
     private final Validator validator;
     private final PublicadorDeEventos publicador;
+    private final Clock relogio;
 
     /**
      * Cria o serviço fora do Spring com o Validator padrão do Jakarta Validation, compartilhado por
@@ -53,12 +56,22 @@ public final class ProdutoService implements BaixaDeEstoque {
         this(repository, validator, evento -> {});
     }
 
-    /** Cria o serviço com publicador de eventos. */
+    /** Cria o serviço com publicador de eventos e relógio UTC do sistema. */
     public ProdutoService(
             ProdutoRepository repository, Validator validator, PublicadorDeEventos publicador) {
+        this(repository, validator, publicador, Clock.systemUTC());
+    }
+
+    /** Cria o serviço com o relógio que marca o instante das operações publicadas. */
+    public ProdutoService(
+            ProdutoRepository repository,
+            Validator validator,
+            PublicadorDeEventos publicador,
+            Clock relogio) {
         this.repository = Objects.requireNonNull(repository);
         this.validator = Objects.requireNonNull(validator);
         this.publicador = Objects.requireNonNull(publicador);
+        this.relogio = Objects.requireNonNull(relogio);
     }
 
     /**
@@ -123,7 +136,13 @@ public final class ProdutoService implements BaixaDeEstoque {
             throw new DadosInvalidosException("produto.estoque.limite.excedido", dados.codigo());
         }
 
-        publicador.publicar(new EstoqueEntrou(dados.codigo(), dados.quantidade(), estoque));
+        publicador.publicar(
+                new EstoqueEntrou(
+                        UUID.randomUUID(),
+                        dados.codigo(),
+                        dados.quantidade(),
+                        estoque,
+                        relogio.instant()));
         return estoque;
     }
 
@@ -143,7 +162,13 @@ public final class ProdutoService implements BaixaDeEstoque {
                 baixarItens(Map.of(dados.codigo(), dados.quantidade()))
                         .get(dados.codigo())
                         .estoque();
-        publicador.publicar(new EstoqueSaiu(dados.codigo(), dados.quantidade(), estoque));
+        publicador.publicar(
+                new EstoqueSaiu(
+                        UUID.randomUUID(),
+                        dados.codigo(),
+                        dados.quantidade(),
+                        estoque,
+                        relogio.instant()));
         return estoque;
     }
 
