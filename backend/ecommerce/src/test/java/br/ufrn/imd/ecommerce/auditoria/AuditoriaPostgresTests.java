@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import br.ufrn.imd.ecommerce.EcommerceApplication;
+import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
@@ -13,7 +14,11 @@ import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.VendaRequest;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -121,14 +126,83 @@ class AuditoriaPostgresTests {
         }
     }
 
-    private ConfigurableApplicationContext iniciar(PostgreSQLContainer banco) {
+    @Test
+    void eventoReenviadoNaoDuplicaOMovimentoEGuardaOInstanteDaOperacao() {
+        try (var banco = new PostgreSQLContainer("postgres:18-alpine")) {
+            banco.start();
+
+            try (var aplicacao = iniciar(banco)) {
+                var jdbc = aplicacao.getBean(JdbcClient.class);
+                var transacao =
+                        new TransactionTemplate(
+                                aplicacao.getBean(PlatformTransactionManager.class));
+                var operacao = Instant.parse("2020-01-02T03:04:05.123456Z");
+                var evento = new EstoqueEntrou(UUID.randomUUID(), 1, 5, 5, operacao);
+
+                transacao.executeWithoutResult(status -> aplicacao.publishEvent(evento));
+                transacao.executeWithoutResult(status -> aplicacao.publishEvent(evento));
+
+                await().untilAsserted(() ->
+                        assertThat(
+                                        contar(
+                                                jdbc,
+                                                """
+                                                SELECT count(*) FROM event_publication WHERE status = 'COMPLETED'
+                                                """))
+                                .isEqualTo(2));
+                assertThat(movimentos(jdbc)).containsExactly("ENTRADA:1:5:5");
+                assertThat(
+                                jdbc.sql("SELECT instante FROM movimento_estoque")
+                                        .query(OffsetDateTime.class)
+                                        .single()
+                                        .toInstant())
+                        .isEqualTo(operacao);
+            }
+        }
+    }
+
+    @Test
+    void migrationV3PreencheOIdDasLinhasAntigas() {
+        try (var banco = new PostgreSQLContainer("postgres:18-alpine")) {
+            banco.start();
+
+            try (var aplicacao = iniciar(banco, "--spring.flyway.target=2")) {
+                aplicacao
+                        .getBean(JdbcClient.class)
+                        .sql(
+                                """
+                                INSERT INTO movimento_estoque
+                                    (tipo, codigo, quantidade, estoque_resultante, instante)
+                                VALUES ('ENTRADA', 1, 5, 5, now()), ('ENTRADA', 1, 2, 7, now())
+                                """)
+                        .update();
+            }
+
+            try (var aplicacao = iniciar(banco)) {
+                assertThat(
+                                aplicacao
+                                        .getBean(JdbcClient.class)
+                                        .sql(
+                                                "SELECT count(DISTINCT evento_id) FROM movimento_estoque")
+                                        .query(Long.class)
+                                        .single())
+                        .isEqualTo(2);
+            }
+        }
+    }
+
+    private ConfigurableApplicationContext iniciar(PostgreSQLContainer banco, String... extras) {
+        var argumentos =
+                new ArrayList<>(
+                        List.of(
+                                "--spring.datasource.url=" + banco.getJdbcUrl(),
+                                "--spring.datasource.username=" + banco.getUsername(),
+                                "--spring.datasource.password=" + banco.getPassword()));
+        argumentos.addAll(List.of(extras));
         return new SpringApplicationBuilder(EcommerceApplication.class)
                 .profiles("postgres")
                 .web(WebApplicationType.NONE)
-                .run(
-                        "--spring.datasource.url=" + banco.getJdbcUrl(),
-                        "--spring.datasource.username=" + banco.getUsername(),
-                        "--spring.datasource.password=" + banco.getPassword());
+                .run(argumentos.toArray(String[]::new));
     }
 
     private long contar(JdbcClient jdbc, String consulta) {
