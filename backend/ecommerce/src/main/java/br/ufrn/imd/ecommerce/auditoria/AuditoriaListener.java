@@ -6,7 +6,6 @@ import br.ufrn.imd.ecommerce.auditoria.registro.Movimentos;
 import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.EstoqueSaiu;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -19,8 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Registra as movimentações depois da confirmação da operação de estoque. Eventos gravados antes de
- * existirem id e instante chegam com ambos nulos: o id vira um UUID derivado do conteúdo, estável
- * entre reenvios, e o instante, o do processamento.
+ * existirem id e instante chegam com ambos nulos: recebem um id novo, para duas operações iguais
+ * não virarem um movimento só, e o instante do processamento.
  */
 @Component
 class AuditoriaListener {
@@ -36,7 +35,7 @@ class AuditoriaListener {
         registrar(
                 List.of(
                         new MovimentoEstoque(
-                                idOuDerivado(evento.id(), evento),
+                                idOuNovo(evento.id()),
                                 Tipo.ENTRADA,
                                 evento.codigo(),
                                 evento.quantidade(),
@@ -49,7 +48,7 @@ class AuditoriaListener {
         registrar(
                 List.of(
                         new MovimentoEstoque(
-                                idOuDerivado(evento.id(), evento),
+                                idOuNovo(evento.id()),
                                 Tipo.SAIDA,
                                 evento.codigo(),
                                 evento.quantidade(),
@@ -59,7 +58,7 @@ class AuditoriaListener {
 
     @ApplicationModuleListener
     public void aoVender(VendaRealizada evento) {
-        UUID id = idOuDerivado(evento.id(), evento);
+        UUID id = idOuNovo(evento.id());
         Instant instante = instanteOuAgora(evento.instante());
         var registros =
                 evento.itens().stream()
@@ -75,25 +74,23 @@ class AuditoriaListener {
         registrar(registros);
     }
 
-    private static UUID idOuDerivado(UUID id, Object evento) {
-        return id != null
-                ? id
-                : UUID.nameUUIDFromBytes(evento.toString().getBytes(StandardCharsets.UTF_8));
+    private static UUID idOuNovo(UUID id) {
+        return id != null ? id : UUID.randomUUID();
     }
 
     private static Instant instanteOuAgora(Instant instante) {
         return instante != null ? instante : Instant.now();
     }
 
-    /** Só anuncia registros cuja transação de auditoria foi confirmada. */
+    /** Só anuncia os registros gravados agora, depois que a transação de auditoria confirma. */
     private void registrar(List<MovimentoEstoque> registros) {
-        movimentos.registrar(registros);
+        List<MovimentoEstoque> gravados = movimentos.registrar(registros);
 
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        registros.forEach(
+                        gravados.forEach(
                                 movimento -> LOG.info("Movimento de estoque: {}", movimento));
                     }
                 });

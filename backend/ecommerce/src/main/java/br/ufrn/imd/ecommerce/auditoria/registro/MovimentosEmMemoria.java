@@ -1,6 +1,8 @@
 package br.ufrn.imd.ecommerce.auditoria.registro;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -13,16 +15,27 @@ import org.springframework.stereotype.Component;
 public class MovimentosEmMemoria implements Movimentos {
     private record Chave(UUID eventoId, int codigo) {}
 
-    private final Map<Chave, MovimentoEstoque> historico = new LinkedHashMap<>();
+    private final Map<Chave, MovimentoEstoque> historico = new HashMap<>();
 
     @Override
-    public synchronized void registrar(List<MovimentoEstoque> movimentos) {
-        movimentos.forEach(movimento ->
-                historico.putIfAbsent(
-                        new Chave(movimento.eventoId(), movimento.codigo()), movimento));
+    public synchronized List<MovimentoEstoque> registrar(List<MovimentoEstoque> movimentos) {
+        List<MovimentoEstoque> gravados = new ArrayList<>();
+        for (MovimentoEstoque movimento : movimentos) {
+            if (historico.putIfAbsent(
+                            new Chave(movimento.eventoId(), movimento.codigo()), movimento)
+                    == null) {
+                gravados.add(movimento);
+            }
+        }
+        return gravados;
     }
 
+    /**
+     * @return os movimentos na ordem das operações, e não na do processamento dos eventos
+     */
     public synchronized List<MovimentoEstoque> consultar() {
-        return List.copyOf(historico.values());
+        return historico.values().stream()
+                .sorted(Comparator.comparing(MovimentoEstoque::instante))
+                .toList();
     }
 }

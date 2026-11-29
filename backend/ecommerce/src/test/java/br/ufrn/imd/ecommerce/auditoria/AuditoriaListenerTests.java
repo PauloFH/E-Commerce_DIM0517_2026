@@ -67,8 +67,9 @@ class AuditoriaListenerTests {
                 .containsOnly(OPERACAO);
     }
 
+    // sem id não dá para reconhecer o reenvio: duas operações antigas iguais não podem virar uma só
     @Test
-    void eventoAntigoSemIdNemInstanteDeserializaERegistraUmaVez() {
+    void eventoAntigoSemIdNemInstanteDeserializaENuncaPerdeMovimento() {
         var json = JsonMapper.builder().build();
         var entrada =
                 json.readValue(
@@ -87,7 +88,7 @@ class AuditoriaListenerTests {
         }
 
         assertThat(movimentos.consultar())
-                .hasSize(2)
+                .hasSize(4)
                 .allSatisfy(movimento -> {
                     assertThat(movimento.eventoId()).isNotNull();
                     assertThat(movimento.instante()).isNotNull();
