@@ -22,6 +22,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # histórico e tags completos, para comparar com o commit em que a tag já está
+          fetch-depth: 0
 
       - name: Publicar tag do commit integrado
         shell: bash
@@ -36,6 +38,14 @@ jobs:
 
           tag="build-${HEAD_REF#feature/}"
           git check-ref-format "refs/tags/$tag"
+
+          # a tag só anda para frente: uma execução atrasada não volta para uma integração antiga
+          if atual=$(git rev-parse -q --verify "refs/tags/$tag^{commit}") \
+            && git merge-base --is-ancestor "$MERGE_SHA" "$atual"; then
+            printf 'Tag %s já aponta para %s, que contém %s\n' "$tag" "$atual" "$MERGE_SHA"
+            exit 0
+          fi
+
           git tag -f "$tag" "$MERGE_SHA"
           git push -f origin "refs/tags/$tag"
 
