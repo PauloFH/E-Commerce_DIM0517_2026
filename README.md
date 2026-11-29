@@ -224,6 +224,8 @@ Depois do merge, compare o SHA da árvore no log com o resultado de `git rev-par
 
 Depois de baixar as dependências e compilar, o backend roda `just testar-unitarios` para testar os serviços isoladamente. O frontend roda `just verificar-front` depois do build. Localmente, `just verificar-back` roda a suíte completa do backend, confere a formatação e verifica a cobertura. `just verificar` executa as checagens completas dos dois lados.
 
+O workflow **Tag de build** (`.github/workflows/tag-build.yml`) publica uma tag leve no commit que integra um PR de `feature/` à `develop`. Por exemplo, `feature/29-marcar-config-integrada` gera `build-29-marcar-config-integrada`. Se a mesma branch for integrada novamente, a tag `build-*` passa a apontar para o novo commit integrado. As tags `rc-*` identificam releases.
+
 - **Camadas:** em cada módulo, `dominio` e `aplicacao` são Java puro e não conhecem os adaptadores; o `adaptador.api` fala só com o service, nunca com o repositório. Um módulo só usa o que outro expõe. Quem garante isso são o ArchUnit e o Spring Modulith, no `ArquiteturaTests`.
 - **Cobertura:** cada pacote de `dominio` e `aplicacao` precisa de 80% de linhas e de ramos cobertos (JaCoCo). `just verificar-back` gera o relatório em `backend/ecommerce/target/site/jacoco/index.html`.
 - **Documentação dos módulos:** durante `just verificar-back`, o `Documenter` do Modulith gera os diagramas C4/PlantUML e o canvas de cada módulo em `backend/ecommerce/target/spring-modulith-docs`.

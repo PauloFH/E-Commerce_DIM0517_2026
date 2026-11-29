@@ -1,0 +1,52 @@
+name: Tag de build
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [closed]
+
+# integrações da mesma branch publicam a tag uma de cada vez, na ordem dos merges
+concurrency:
+  group: tag-build-${{ github.event.pull_request.head.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag-build:
+    name: Publicar tag de build
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'feature/')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit integrado
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # histórico e tags completos, para comparar com o commit em que a tag já está
+          fetch-depth: 0
+
+      - name: Publicar tag do commit integrado
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          # A função startsWith do GitHub ignora maiúsculas e minúsculas.
+          if [[ "$HEAD_REF" != feature/* ]]; then
+            exit 0
+          fi
+
+          tag="build-${HEAD_REF#feature/}"
+          git check-ref-format "refs/tags/$tag"
+
+          # a tag só anda para frente: uma execução atrasada não volta para uma integração antiga
+          if atual=$(git rev-parse -q --verify "refs/tags/$tag^{commit}") \
+            && git merge-base --is-ancestor "$MERGE_SHA" "$atual"; then
+            printf 'Tag %s já aponta para %s, que contém %s\n' "$tag" "$atual" "$MERGE_SHA"
+            exit 0
+          fi
+
+          git tag -f "$tag" "$MERGE_SHA"
+          git push -f origin "refs/tags/$tag"
+
+          printf 'Tag %s publicada no commit %s\n' "$tag" "$MERGE_SHA"
