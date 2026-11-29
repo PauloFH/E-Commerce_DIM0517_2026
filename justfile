@@ -77,6 +77,11 @@ testar: testar-back testar-front
 testar-back:
     {{ mvnw }} test
 
+# roda apenas os testes unitários da camada de aplicação do back
+[working-directory: 'backend/ecommerce']
+testar-unitarios:
+    {{ mvnw }} -B "-Dtest=**/aplicacao/**/*Tests" test
+
 # testes do front
 [working-directory: 'frontend']
 testar-front:
