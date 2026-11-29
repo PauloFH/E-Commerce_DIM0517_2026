@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Persiste os movimentos na transação do listener que recebeu o evento. */
+/** Persiste os movimentos na transação do listener; o movimento já gravado é ignorado. */
 @Component
 @Profile("postgres")
 class MovimentosPostgres implements Movimentos {
@@ -22,10 +22,12 @@ class MovimentosPostgres implements Movimentos {
             jdbc.sql(
                             """
                             INSERT INTO movimento_estoque
-                                (tipo, codigo, quantidade, estoque_resultante, instante)
-                            VALUES (?, ?, ?, ?, ?)
+                                (evento_id, tipo, codigo, quantidade, estoque_resultante, instante)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                            ON CONFLICT (evento_id, codigo) DO NOTHING
                             """)
                     .params(
+                            movimento.eventoId(),
                             movimento.tipo().name(),
                             movimento.codigo(),
                             movimento.quantidade(),
