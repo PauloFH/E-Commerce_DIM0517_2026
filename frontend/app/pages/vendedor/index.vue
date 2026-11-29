@@ -101,17 +101,24 @@ const rotuloSelo = (estoque?: number) => {
           >
             <th
               scope="row"
-              class="body"
+              class="body codigo"
+              :data-rotulo="t('painelProdutos.codigo')"
             >
               {{ p.codigo }}
             </th>
-            <td class="body numero">
+            <td
+              class="body numero preco"
+              :data-rotulo="t('painelProdutos.preco')"
+            >
               {{ p.preco !== undefined ? formatarPreco(p.preco, locale) : t('painelProdutos.desconhecido') }}
             </td>
-            <td class="body numero">
+            <td
+              class="body numero estoque"
+              :data-rotulo="t('painelProdutos.estoque')"
+            >
               {{ p.estoque ?? t('painelProdutos.desconhecido') }}
             </td>
-            <td>
+            <td class="situacao">
               <KBadge
                 v-if="seloEstoque(p.estoque)"
                 :tipo="seloEstoque(p.estoque)!"
@@ -181,4 +188,68 @@ thead th { background: var(--color-bg-page); }
 .numero { font-variant-numeric: tabular-nums; }
 .acoes { white-space: nowrap; }
 .vazio { padding: var(--spacing-8) var(--spacing-4); text-align: center; color: var(--color-text-secondary); }
+
+/* no celular cada linha da tabela vira um card, sem repetir o markup */
+@media (max-width: 767px) {
+  .tabela-caixa {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  table,
+  tbody { display: block; }
+  thead { display: none; }
+  tbody { display: flex; flex-direction: column; gap: var(--spacing-3); }
+
+  tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    row-gap: var(--spacing-4);
+    padding: var(--spacing-4) var(--spacing-4) 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-surface);
+  }
+
+  th,
+  td { display: block; padding: 0; border: 0; }
+
+  .codigo,
+  .preco,
+  .estoque {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .codigo { font-size: 19px; line-height: 26px; font-weight: 700; }
+
+  .codigo::before,
+  .preco::before,
+  .estoque::before {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    content: attr(data-rotulo);
+  }
+
+  .situacao { justify-self: end; }
+  .preco { grid-row: 2; }
+  .estoque { grid-row: 2; }
+
+  .acoes {
+    display: flex;
+    grid-column: 1 / -1;
+    margin-inline: calc(-1 * var(--spacing-4));
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .acoes :deep(.botao) { flex: 1; min-width: 0; }
+  .vazio { grid-column: 1 / -1; padding: var(--spacing-8) 0; }
+}
 </style>
