@@ -1,6 +1,6 @@
 # E-Commerce DIM0517 2026
 
-[![CI](https://github.com/PauloFH/E-Commerce_DIM0517_2026/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/PauloFH/E-Commerce_DIM0517_2026/actions/workflows/ci.yml)
+[![Validação do PR](https://github.com/PauloFH/E-Commerce_DIM0517_2026/actions/workflows/validacao-pr.yml/badge.svg?event=pull_request)](https://github.com/PauloFH/E-Commerce_DIM0517_2026/actions/workflows/validacao-pr.yml)
 
 Sistema simples de controle de produtos e estoque de uma loja virtual, feito para a disciplina de Gerência de Configuração e Mudanças (DIM0517) da UFRN.
 
@@ -43,8 +43,9 @@ Os comandos do dia a dia estão no `justfile` da raiz. O CI usa os mesmos comand
 | `just front` | Sobe o front em `http://localhost:3000` |
 | `just formatar` | Formata back e front (`formatar-back` e `formatar-front` fazem um lado só) |
 | `just build` | Compila back e front sem rodar os testes, como o workflow Build (`build-back` e `build-front` fazem um lado só) |
-| `just verificar` | Roda o mesmo que o CI (`verificar-back` e `verificar-front` fazem um lado só) |
+| `just verificar` | Roda as checagens completas do projeto (`verificar-back` e `verificar-front` fazem um lado só) |
 | `just testar` | Roda os testes do back e do front (`testar-back` e `testar-front` fazem um lado só) |
+| `just testar-unitarios` | Roda os testes unitários dos serviços da camada de aplicação do back |
 
 ## Backend
 
@@ -211,13 +212,19 @@ Outros comandos úteis: `just verificar-front` roda o lint (padrão e formataç�
 
 ## Padrões do projeto
 
-O CI (`.github/workflows/ci.yml`) roda em todo push e PR para `develop`, `main` e `release/**`. Antes de abrir um PR, `just verificar` roda localmente as mesmas checagens.
-
 O workflow **Build** (`.github/workflows/build.yml`) roda a cada push numa branch `feature/**`: baixa as dependências e compila back e front, sem rodar os testes, para dar um retorno rápido antes do PR. Os jobs dele se chamam `Build · Backend` e `Build · Frontend`, diferentes dos checks obrigatórios do PR, então um push na feature não libera merge.
 
+O workflow **Validação do PR** (`.github/workflows/validacao-pr.yml`) roda ao abrir, reabrir ou atualizar com novos commits um PR destinado à `develop`. Os jobs `Validação · Backend` e `Validação · Frontend` são os checks obrigatórios da `develop`.
+
+Se a `develop` estiver no commit `D` e a feature no commit `F`, o GitHub combina os dois em um commit temporário `M` quando o PR pode ser integrado. No PR nº 123, a referência desse commit é `refs/pull/123/merge`. A `develop` continua em `D` até o merge efetivo. Os dois jobs usam `github.sha` para baixar `M` e registram no log a referência do PR e o SHA da árvore de arquivos testada. Um novo push na feature gera outra combinação e dispara a validação novamente.
+
+Depois do merge, compare o SHA da árvore no log com o resultado de `git rev-parse '<SHA_DO_COMMIT_INTEGRADO>^{tree}'`, substituindo o marcador pelo SHA do commit que integrou o PR à `develop`. Se os valores forem iguais, o conteúdo versionado é o mesmo.
+
+Depois de baixar as dependências e compilar, o backend roda `just testar-unitarios` para testar os serviços isoladamente. O frontend roda `just verificar-front` depois do build. Localmente, `just verificar-back` roda a suíte completa do backend, confere a formatação e verifica a cobertura. `just verificar` executa as checagens completas dos dois lados.
+
 - **Camadas:** em cada módulo, `dominio` e `aplicacao` são Java puro e não conhecem os adaptadores; o `adaptador.api` fala só com o service, nunca com o repositório. Um módulo só usa o que outro expõe. Quem garante isso são o ArchUnit e o Spring Modulith, no `ArquiteturaTests`.
-- **Cobertura:** cada pacote de `dominio` e `aplicacao` precisa de 80% de linhas e de ramos cobertos (JaCoCo). O relatório fica em `backend/ecommerce/target/site/jacoco/index.html` e também é publicado pelo CI.
-- **Documentação dos módulos:** o `Documenter` do Modulith gera os diagramas C4/PlantUML e o canvas de cada módulo em `backend/ecommerce/target/spring-modulith-docs`, publicados pelo CI.
+- **Cobertura:** cada pacote de `dominio` e `aplicacao` precisa de 80% de linhas e de ramos cobertos (JaCoCo). `just verificar-back` gera o relatório em `backend/ecommerce/target/site/jacoco/index.html`.
+- **Documentação dos módulos:** durante `just verificar-back`, o `Documenter` do Modulith gera os diagramas C4/PlantUML e o canvas de cada módulo em `backend/ecommerce/target/spring-modulith-docs`.
 - **Formatação:** Java no google-java-format (estilo AOSP, 4 espaços, imports sem `*`), conferido pelo Spotless; front no ESLint Stylistic; o resto segue o `.editorconfig`.
 - **Hook de pre-commit:** formata os arquivos do commit e barra o que não tem correção automática. O `just instalar` ativa o hook.
 - **Branches:** GitFlow com `main`, `develop`, `feature/<nº>-...`, `fix/<nº>-...` e `release/...`, sempre com o número da issue no nome, e nenhuma branch é apagada.
