@@ -14,18 +14,19 @@ export function persistirNoCliente<T>(chave: string, estado: Ref<T>, ler: (json:
     catch { /* storage indisponível: segue só em memória */ }
     let ultimo = JSON.stringify(estado.value)
     watch(estado, (valor) => {
-      const json = JSON.stringify(valor)
-      if (json === ultimo) return
-      ultimo = json
       try {
+        const json = JSON.stringify(valor)
+        if (json === ultimo) return
         localStorage.setItem(chave, json)
+        ultimo = json
       }
-      catch { /* storage cheio ou bloqueado */ }
+      catch { /* estado não serializável, storage cheio ou bloqueado: tenta de novo na próxima mudança */ }
     }, { deep: true })
     window.addEventListener('storage', (evento) => {
       if (evento.key !== null && evento.key !== chave) return
       try {
-        const novo = ler(evento.key === null ? localStorage.getItem(chave) : evento.newValue)
+        // o valor atual, não o do evento: um evento atrasado não traz de volta um estado antigo
+        const novo = ler(localStorage.getItem(chave))
         ultimo = JSON.stringify(novo)
         estado.value = novo
       }
