@@ -48,48 +48,57 @@ const rotuloSelo = (estoque?: number) => {
     </KAlert>
 
     <div class="tabela-caixa">
-      <table>
+      <table role="table">
         <caption class="visually-hidden">
           {{ t('painelProdutos.tabela') }}
         </caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             <th
               scope="col"
+              role="columnheader"
               class="label"
             >
               {{ t('painelProdutos.codigo') }}
             </th>
             <th
               scope="col"
+              role="columnheader"
               class="label"
             >
               {{ t('painelProdutos.preco') }}
             </th>
             <th
               scope="col"
+              role="columnheader"
               class="label"
             >
               {{ t('painelProdutos.estoque') }}
             </th>
             <th
               scope="col"
+              role="columnheader"
               class="label"
             >
               {{ t('painelProdutos.situacao') }}
             </th>
             <th
               scope="col"
+              role="columnheader"
               class="label"
             >
               {{ t('painelProdutos.acoes') }}
             </th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-if="!produtos.length">
+        <tbody role="rowgroup">
+          <tr
+            v-if="!produtos.length"
+            role="row"
+          >
             <td
               colspan="5"
+              role="cell"
               class="vazio body"
             >
               {{ t('painelProdutos.vazio') }}
@@ -98,9 +107,11 @@ const rotuloSelo = (estoque?: number) => {
           <tr
             v-for="p in produtos"
             :key="p.codigo"
+            role="row"
           >
             <th
               scope="row"
+              role="rowheader"
               class="body codigo"
               :data-rotulo="t('painelProdutos.codigo')"
             >
@@ -108,17 +119,22 @@ const rotuloSelo = (estoque?: number) => {
             </th>
             <td
               class="body numero preco"
+              role="cell"
               :data-rotulo="t('painelProdutos.preco')"
             >
               {{ p.preco !== undefined ? formatarPreco(p.preco, locale) : t('painelProdutos.desconhecido') }}
             </td>
             <td
               class="body numero estoque"
+              role="cell"
               :data-rotulo="t('painelProdutos.estoque')"
             >
               {{ p.estoque ?? t('painelProdutos.desconhecido') }}
             </td>
-            <td class="situacao">
+            <td
+              class="situacao"
+              role="cell"
+            >
               <KBadge
                 v-if="seloEstoque(p.estoque)"
                 :tipo="seloEstoque(p.estoque)!"
@@ -130,7 +146,10 @@ const rotuloSelo = (estoque?: number) => {
                 class="caption"
               >{{ t('painelProdutos.situacaoDesconhecida') }}</span>
             </td>
-            <td class="acoes">
+            <td
+              class="acoes"
+              role="cell"
+            >
               <KButton
                 variante="texto"
                 :to="`/vendedor/estoque?codigo=${p.codigo}`"
@@ -199,7 +218,15 @@ thead th { background: var(--color-bg-page); }
 
   table,
   tbody { display: block; }
-  thead { display: none; }
+  /* some da tela, mas os cabeçalhos continuam para o leitor de tela */
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
   tbody { display: flex; flex-direction: column; gap: var(--spacing-3); }
 
   tr {
@@ -250,6 +277,8 @@ thead th { background: var(--color-bg-page); }
   }
 
   .acoes :deep(.botao) { flex: 1; min-width: 0; }
+  /* o card recorta o que passa da borda: o anel de foco fica por dentro */
+  .acoes :deep(.botao:focus-visible) { outline-offset: -3px; }
   .vazio { grid-column: 1 / -1; padding: var(--spacing-8) 0; }
 }
 </style>
