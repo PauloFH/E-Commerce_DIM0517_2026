@@ -39,7 +39,7 @@ function adicionarAoCarrinho() {
         >{{ t('produto.precoFechamento') }}</span>
 
         <button
-          v-if="estoque !== 0"
+          v-if="selo !== 'esgotado'"
           type="button"
           class="adicionar"
           :aria-label="t('produto.adicionar', { codigo })"
