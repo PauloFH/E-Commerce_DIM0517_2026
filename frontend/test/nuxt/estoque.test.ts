@@ -112,6 +112,7 @@ describe('página Gerenciar estoque', () => {
       expect(darSaida).not.toHaveBeenCalled()
       expect(painel(pagina).text()).toContain('Dar baixa de 10 unidades do produto 123? O estoque vai de 15 para 5.')
       expect(painel(pagina).text()).toContain('Motivo: Avaria (apenas informativo)')
+      expect(painel(pagina).findAll('[role="status"]')).toHaveLength(1)
 
       await botao(pagina, 'Confirmar baixa').trigger('click')
       await flushPromises()
@@ -127,24 +128,72 @@ describe('página Gerenciar estoque', () => {
       expect(painel(pagina).find<HTMLInputElement>('input').element.value).toBe('10')
     })
 
-    it('quantidade maior que o estoque mostra o erro sem chamar a API', async () => {
+    it('mostra dois avisos antes da baixa e exibe o saldo negativo após confirmar', async () => {
+      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 5 })
+      darSaida.mockResolvedValue({ codigo: 123, estoque: -5 })
       const pagina = await abrirBaixa()
-      await pedir(pagina, '20')
-      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente: há 15 unidades.')
+      await pedir(pagina, '10')
+
       expect(darSaida).not.toHaveBeenCalled()
+      expect(painel(pagina).findAll('[role="status"]').map(aviso => aviso.text())).toEqual([
+        'Dar baixa de 10 unidades do produto 123? O estoque vai de 5 para -5.',
+        'O estoque ficará negativo e o produto aparecerá como esgotado na loja até a próxima reposição.',
+      ])
+
+      await botao(pagina, 'Confirmar baixa').trigger('click')
+      await flushPromises()
+
+      expect(darSaida).toHaveBeenCalledExactlyOnceWith(123, 10)
+      expect(pagina.find('[role="status"]').text()).toContain('foi de 5 para -5 unidades.')
+      expect(pagina.find('dl .saldo-negativo').text()).toBe('-5 unidades')
+      expect(pagina.find('dl').text()).toContain('Esgotado')
     })
 
-    it('400 da API reconsulta o estoque e mostra quantas unidades há', async () => {
-      darSaida.mockRejectedValue({ status: 400 })
+    it('traduz os avisos e permite cancelar quando o saldo ficaria negativo', async () => {
+      await useNuxtApp().$i18n.setLocale('en')
+      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 5 })
       const pagina = await abrirBaixa()
-      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 7 })
+      await pedir(pagina, '10')
+
+      expect(painel(pagina).findAll('[role="status"]').map(aviso => aviso.text())).toEqual([
+        'Write off 10 units of product 123? Stock goes from 5 to -5.',
+        'Stock will go negative and the product will show as out of stock in the store until it is restocked.',
+      ])
+
+      await botao(pagina, 'Cancel').trigger('click')
+      expect(darSaida).not.toHaveBeenCalled()
+      expect(painel(pagina).find('input').element.value).toBe('10')
+    })
+
+    it('usa o saldo devolvido pela API quando ele difere da previsão', async () => {
+      darSaida.mockResolvedValue({ codigo: 123, estoque: -8 })
+      const pagina = await abrirBaixa()
       await pedir(pagina, '10')
       await botao(pagina, 'Confirmar baixa').trigger('click')
       await flushPromises()
 
-      expect(consultarEstoque).toHaveBeenCalledTimes(2)
-      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente: há 7 unidades.')
-      expect(pagina.find('dl').text()).toContain('7 unidades')
+      expect(pagina.find('[role="status"]').text()).toContain('foi de 2 para -8 unidades.')
+      expect(pagina.find('dl .saldo-negativo').text()).toBe('-8 unidades')
+    })
+
+    it('prevê saldo zero com apenas o aviso de confirmação', async () => {
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '15')
+      expect(painel(pagina).findAll('[role="status"]')).toHaveLength(1)
+      expect(painel(pagina).text()).toContain('O estoque vai de 15 para 0.')
+    })
+
+    it('mostra o erro de limite sem reconsultar nem alterar o saldo', async () => {
+      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: -2147483648 })
+      darSaida.mockRejectedValue({ status: 400, codigoErro: 'produto.estoque.limite.excedido' })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '1')
+      await botao(pagina, 'Confirmar baixa').trigger('click')
+      await flushPromises()
+
+      expect(consultarEstoque).toHaveBeenCalledTimes(1)
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('A baixa deixaria o estoque abaixo do limite permitido.')
+      expect(pagina.find('dl').text()).toContain('-2147483648 unidades')
     })
 
     it('sucesso mostra de 15 para 5, atualiza o resumo e limpa o formulário', async () => {
