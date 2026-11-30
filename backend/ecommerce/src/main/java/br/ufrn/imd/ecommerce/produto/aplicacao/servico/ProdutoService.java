@@ -128,7 +128,7 @@ public final class ProdutoService implements BaixaDeEstoque {
         try {
             estoque =
                     repository
-                            .somarEstoque(dados.codigo(), dados.quantidade())
+                            .somarEstoque(dados.codigo(), dados.quantidade() - 1)
                             .orElseThrow(() ->
                                     new ProdutoNaoEncontradoException(
                                             "produto.nao.encontrado", dados.codigo()));
