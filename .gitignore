@@ -16,6 +16,8 @@ frontend/.nitro/
 frontend/.cache/
 frontend/dist/
 frontend/coverage/
+# relatório da análise estática (just qualidade)
+quality*.txt
 # logs e variáveis de ambiente
 logs/
 *.log

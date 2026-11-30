@@ -82,6 +82,26 @@ testar-back:
 testar-unitarios:
     {{ mvnw }} -B "-Dtest=**/aplicacao/**/*Tests" test
 
+# análise estática (PMD no back, ESLint no front) gravada em um arquivo da raiz; não falha com achados (no Windows precisa do Git Bash)
+[script("bash")]
+qualidade $arquivo="quality.txt":
+    saida="$PWD/$arquivo"
+    {
+        echo "== PMD (backend) =="
+        rm -f backend/ecommerce/target/pmd.txt
+        codigo=0
+        # compila antes: sem as classes o PMD perde a resolução de tipos e acha menos
+        (cd backend/ecommerce && ./mvnw -B -q compile pmd:pmd -Dformat=txt) 2>&1 || codigo=$?
+        { cat backend/ecommerce/target/pmd.txt 2>/dev/null || true; } | sed "s|$PWD/||"
+        echo "Código de saída: $codigo"
+        echo
+        echo "== ESLint (frontend) =="
+        codigo=0
+        (cd frontend && bun run lint) 2>&1 || codigo=$?
+        echo "Código de saída: $codigo"
+    } > "$saida"
+    echo "Relatório gravado em $arquivo"
+
 # testes do front
 [working-directory: 'frontend']
 testar-front:
