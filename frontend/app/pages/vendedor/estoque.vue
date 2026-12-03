@@ -117,13 +117,14 @@ async function repor() {
     erroQuantidade.value = resultado.erro
     return
   }
-  const { codigo: numero, estoque: antes } = produto.value
+  const { codigo: numero } = produto.value
   ocupado.value = true
   try {
     const { estoque: depois } = await darEntrada(numero, resultado.valor)
     produto.value = { codigo: numero, estoque: depois }
     registrar({ codigo: numero, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes, depois }
+    // o antes sai da resposta: outra operação pode ter mudado o estoque desde a consulta
+    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes: depois - resultado.valor, depois }
     quantidade.value = ''
   }
   catch (erro) {
@@ -188,7 +189,7 @@ async function confirmarBaixa() {
     const { estoque: depois } = await darSaida(baixa.codigo, baixa.quantidade)
     produto.value = { codigo: baixa.codigo, estoque: depois }
     registrar({ codigo: baixa.codigo, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: baixa.antes, depois }
+    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: depois + baixa.quantidade, depois }
     quantidadeBaixa.value = ''
     motivo.value = 'perda'
   }

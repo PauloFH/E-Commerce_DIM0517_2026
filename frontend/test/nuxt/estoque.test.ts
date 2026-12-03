@@ -73,6 +73,15 @@ describe('página Gerenciar estoque', () => {
     expect(pagina.find<HTMLInputElement>('[role="tabpanel"] input').element.value).toBe('')
   })
 
+  it('repor mostra o antes calculado pela resposta quando o estoque mudou desde a consulta', async () => {
+    darEntrada.mockResolvedValue({ codigo: 123, estoque: 28 })
+    const pagina = await abrir()
+    await pagina.find('[role="tabpanel"] input').setValue('10')
+    await pagina.find('[role="tabpanel"] form').trigger('submit')
+    await flushPromises()
+    expect(pagina.find('[role="status"]').text()).toBe('Estoque do produto 123: 18 → 28 unidades.')
+  })
+
   it('aba desconhecida na URL cai na primeira e o teclado navega entre as abas', async () => {
     const pagina = await abrir('codigo=123&aba=inexistente')
     const aba = pagina.find('[role="tab"]')
@@ -207,6 +216,16 @@ describe('página Gerenciar estoque', () => {
       expect(pagina.find('dl').text()).toContain('5 unidades')
       expect(painel(pagina).find<HTMLInputElement>('input').element.value).toBe('')
       expect(painel(pagina).find('[role="radio"][aria-checked="true"]').text()).toBe('Perda')
+    })
+
+    it('sucesso mostra o antes calculado pela resposta quando o estoque mudou desde a confirmação', async () => {
+      darSaida.mockResolvedValue({ codigo: 123, estoque: 8 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+      await botao(pagina, 'Confirmar baixa').trigger('click')
+      await flushPromises()
+
+      expect(pagina.find('[role="status"]').text()).toBe('Baixa registrada: estoque do produto 123 foi de 18 para 8 unidades.')
     })
 
     it('setas trocam a aba e o motivo', async () => {
