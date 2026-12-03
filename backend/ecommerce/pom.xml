@@ -194,6 +194,22 @@
 					</execution>
 				</executions>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-pmd-plugin</artifactId>
+				<version>3.28.0</version>
+				<!-- só relatório, sem execution na fase padrão: roda com `just qualidade` -->
+				<configuration>
+					<rulesets>
+						<ruleset>pmd-regras.xml</ruleset>
+					</rulesets>
+					<failOnViolation>false</failOnViolation>
+					<!-- código gerado pelo MapStruct não é do projeto -->
+					<excludeRoots>
+						<excludeRoot>target/generated-sources/annotations</excludeRoot>
+					</excludeRoots>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 

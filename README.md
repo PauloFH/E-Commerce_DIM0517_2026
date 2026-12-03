@@ -46,6 +46,7 @@ Os comandos do dia a dia estão no `justfile` da raiz. O CI usa os mesmos comand
 | `just verificar` | Roda as checagens completas do projeto (`verificar-back` e `verificar-front` fazem um lado só) |
 | `just testar` | Roda os testes do back e do front (`testar-back` e `testar-front` fazem um lado só) |
 | `just testar-unitarios` | Roda os testes unitários dos serviços da camada de aplicação do back |
+| `just qualidade [arquivo]` | Roda o PMD (back) e o ESLint (front) e grava os achados em `arquivo` (padrão `quality.txt`, na raiz); não falha quando há achados. No Windows precisa do Git Bash |
 
 ## Backend
 
@@ -225,6 +226,14 @@ Depois do merge, compare o SHA da árvore no log com o resultado de `git rev-par
 Depois de baixar as dependências e compilar, o backend roda `just testar-unitarios` para testar os serviços isoladamente. Os testes das regras da versão 1 ficam numa classe por operação, chamando o service direto, sem Spring e sem a API: `CadastrarProdutoTests`, `ConsultarEstoqueTests`, `EntradaEstoqueTests` e `SaidaEstoqueTests` (em `produto/aplicacao/servico`) e `VendaTests` (em `venda/aplicacao/servico`). No log, cada classe aparece com o nome da operação, como "Versão 1 · Saída de Estoque". O frontend roda `just verificar-front` depois do build. Localmente, `just verificar-back` roda a suíte completa do backend, confere a formatação e verifica a cobertura. `just verificar` executa as checagens completas dos dois lados.
 
 O workflow **Tag de build** (`.github/workflows/tag-build.yml`) publica uma tag leve no commit que integra um PR de `feature/` à `develop`. Por exemplo, `feature/29-marcar-config-integrada` gera `build-29-marcar-config-integrada`. Se a mesma branch for integrada novamente, a tag `build-*` passa a apontar para o novo commit integrado. As tags `rc-*` identificam releases.
+
+O workflow **Validação de RC** (`.github/workflows/validacao-rc.yml`) roda no push de uma tag `rc-X.Y.Z` (por exemplo `rc-1.0.0` e `rc-1.0.1`); o filtro exige os três números, então a `rc-1.1` antiga e as tags `build-*` não disparam. Ele valida a versão marcada:
+
+- **Origem da tag:** falha se o commit da tag não estiver em nenhuma `origin/release/*`. Estar também na `develop` não é erro.
+- **Backend e Frontend:** repetem as etapas da Validação do PR (dependências, build e testes unitários no back; dependências, build e `just verificar-front` no front). Os jobs se chamam `RC · Backend` e `RC · Frontend`, diferentes dos checks obrigatórios da `develop`.
+- **Qualidade:** roda `just qualidade` e publica o relatório como artefato `quality-<tag>.txt` (por exemplo `quality-rc-1.0.0.txt`), mesmo quando a análise aponta problemas. O PMD usa as regras de `backend/ecommerce/pmd-regras.xml` só em modo relatório, fora do `just build-back` e do `just verificar-back`.
+
+O workflow só falha por build, por testes ou por tag fora de uma `release/*`; os achados do PMD e do ESLint não reprovam a RC.
 
 A sequência que mostra os três workflows juntos está registrada na issue #32: um push numa feature (Build verde); um PR para a `develop` com uma regra do service quebrada de propósito (Validação do PR vermelho na etapa "Testes unitários" e merge bloqueado); a correção na mesma branch (Validação do PR verde, merge liberado); e o merge, que cria a tag `build-32-demonstracao-workflows`.
 
