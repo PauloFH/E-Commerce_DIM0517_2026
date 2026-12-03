@@ -158,6 +158,28 @@ describe('página do carrinho', () => {
       expect(botao(pagina, 'Finalizar compra').attributes('disabled')).toBeUndefined()
     })
 
+    it('a reconsulta lenta de um 409 não sobrescreve o estoque de uma venda mais nova', async () => {
+      registrarVenda
+        .mockRejectedValueOnce({ status: 409, title: 't', detail: 'd', erro: 'Estoque insuficiente para o produto 456' })
+        .mockResolvedValueOnce(venda)
+      let reconsulta!: (v: { codigo: number, estoque: number }) => void
+      consultarEstoque.mockReturnValue(new Promise((resolve) => {
+        reconsulta = resolve
+      }))
+      const pagina = await abrir(itens)
+
+      await botao(pagina, 'Finalizar compra').trigger('click')
+      await flushPromises()
+      await botao(pagina, 'Finalizar compra').trigger('click')
+      await flushPromises()
+      expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 456)!.estoque).toBe(7)
+
+      reconsulta({ codigo: 456, estoque: 99 })
+      await flushPromises()
+
+      expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 456)!.estoque).toBe(7)
+    })
+
     it('alterar a quantidade da linha em erro limpa o erro e o alerta', async () => {
       registrarVenda.mockRejectedValue({ status: 409, title: 't', detail: 'd', erro: 'Estoque insuficiente para o produto 456' })
       const pagina = await abrir(itens)

@@ -57,8 +57,12 @@ function remover(codigo: number) {
   removerDoCarrinho(codigo)
 }
 
+// a cada envio uma geração nova: a reconsulta de um envio antigo não sobrescreve o estoque de uma venda mais nova
+let envio = 0
+
 async function finalizar() {
   if (enviando.value || !itens.value.length) return
+  const geracao = ++envio
   erroGeral.value = undefined
   errosLinha.value = {}
   enviando.value = true
@@ -77,7 +81,7 @@ async function finalizar() {
     if (classificado.tipo === 'estoque') {
       try {
         const { estoque } = await consultarEstoque(classificado.codigo)
-        registrar({ codigo: classificado.codigo, estoque })
+        if (geracao === envio) registrar({ codigo: classificado.codigo, estoque })
       }
       catch {
         // a mensagem do 409 já está na tela; sem a consulta o limite conhecido só fica defasado

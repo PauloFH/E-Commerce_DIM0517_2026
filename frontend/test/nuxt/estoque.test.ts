@@ -136,6 +136,37 @@ describe('página Gerenciar estoque', () => {
       expect(darSaida).not.toHaveBeenCalled()
     })
 
+    it('quantidade acima do estoque em tela consulta o servidor e segue se o estoque foi reposto', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 5 }).mockResolvedValueOnce({ codigo: 123, estoque: 12 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+
+      expect(consultarEstoque).toHaveBeenCalledTimes(2)
+      expect(painel(pagina).find('p[role="alert"]').exists()).toBe(false)
+      expect(painel(pagina).text()).toContain('O estoque vai de 12 para 2.')
+      expect(pagina.find('dl').text()).toContain('12 unidades')
+      expect(darSaida).not.toHaveBeenCalled()
+    })
+
+    it('quantidade acima do estoque em tela bloqueia com o estoque atualizado do servidor', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 8 }).mockResolvedValueOnce({ codigo: 123, estoque: 5 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+
+      expect(consultarEstoque).toHaveBeenCalledTimes(2)
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente: há 5 unidades.')
+      expect(pagina.find('dl').text()).toContain('5 unidades')
+    })
+
+    it('se a consulta falhar, segue para a confirmação e o servidor decide', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 5 }).mockRejectedValueOnce({ status: 0 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+
+      expect(painel(pagina).find('p[role="alert"]').exists()).toBe(false)
+      expect(painel(pagina).text()).toContain('Dar baixa de 10 unidades do produto 123?')
+    })
+
     it('traduz o erro de estoque insuficiente', async () => {
       await useNuxtApp().$i18n.setLocale('en')
       const pagina = await abrirBaixa()

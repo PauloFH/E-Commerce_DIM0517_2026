@@ -144,18 +144,37 @@ async function repor() {
 // texto é a frase do 409, que vem pronta do servidor
 const estoqueInsuficiente = (n: number, texto?: string): ErroCampo => ({ chave: 'paginas.estoque.erros.estoqueInsuficiente', params: { n }, texto })
 
-function pedirBaixa() {
-  if (!produto.value) return
+async function pedirBaixa() {
+  if (!produto.value || ocupado.value) return
   limparMensagens()
   const resultado = validarQuantidade(quantidadeBaixa.value)
   if ('erro' in resultado) {
     erroQuantidade.value = resultado.erro
     return
   }
-  const { codigo: numero, estoque: antes } = produto.value
+  const numero = produto.value.codigo
+  let antes = produto.value.estoque
+  let semConsulta = false
   if (resultado.valor > antes) {
-    erroQuantidade.value = estoqueInsuficiente(antes)
-    return
+    // o estoque em tela pode estar defasado (outra reposição): confere no servidor antes de bloquear
+    ocupado.value = true
+    try {
+      const { estoque } = await consultarEstoque(numero)
+      if (produto.value?.codigo !== numero) return
+      antes = estoque
+      produto.value = { codigo: numero, estoque }
+      registrar({ codigo: numero, estoque })
+    }
+    catch {
+      semConsulta = true // segue para a confirmação: o servidor decide (409)
+    }
+    finally {
+      ocupado.value = false
+    }
+    if (!semConsulta && resultado.valor > antes) {
+      erroQuantidade.value = estoqueInsuficiente(antes)
+      return
+    }
   }
   pendente.value = { codigo: numero, quantidade: resultado.valor, antes, depois: antes - resultado.valor }
 }
