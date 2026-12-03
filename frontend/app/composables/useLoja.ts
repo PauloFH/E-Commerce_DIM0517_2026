@@ -1,5 +1,5 @@
 import { normalizarErro } from '~/utils/api'
-import type { EstoqueProduto, ItemVenda, Produto, Venda } from '~/utils/api'
+import type { EstoqueProduto, ItemVenda, Produto, TipoProduto, Venda } from '~/utils/api'
 
 // Cliente da API da loja (via proxy /loja/**). Erros saem sempre como ProblemDetail.
 export function useLoja() {
@@ -20,8 +20,8 @@ export function useLoja() {
   }
 
   return {
-    cadastrarProduto: (codigo: number, preco: number) =>
-      chamar<Produto>('/loja/produto', 'POST', { codigo, preco }),
+    cadastrarProduto: (codigo: number, preco: number, tipo: TipoProduto = 'NORMAL') =>
+      chamar<Produto>('/loja/produto', 'POST', { codigo, preco, tipo }),
     consultarEstoque: (codigo: number) =>
       chamar<EstoqueProduto>(`/loja/produto/${codigo}/estoque`, 'GET'),
     darEntrada: (codigo: number, quantidade: number) =>

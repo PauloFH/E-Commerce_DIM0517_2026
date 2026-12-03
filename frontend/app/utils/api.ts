@@ -7,10 +7,15 @@ export interface ProblemDetail {
   erros?: { campo: string, chave: string, mensagem?: string }[]
 }
 
+export type TipoProduto = 'NORMAL' | 'DESTAQUE'
+
 export interface Produto {
   codigo: number
   preco: number
   estoque: number
+  tipo: TipoProduto
+  // só o Destaque pontua; o Normal vem null
+  pontuacao: number | null
 }
 
 export interface EstoqueProduto {

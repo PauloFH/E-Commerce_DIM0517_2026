@@ -1,25 +1,43 @@
+import type { TipoProduto } from '~/utils/api'
+
 export interface ProdutoConhecido {
   codigo: number
   preco?: number
   estoque?: number
+  // sem tipo = ainda não se sabe (produto só consultado pelo código)
+  tipo?: TipoProduto
+  // só existe para o Destaque
+  pontuacao?: number
   vistoEm: number
+}
+
+export interface ProdutoParcial {
+  codigo: number
+  preco?: number
+  estoque?: number
+  tipo?: TipoProduto
+  pontuacao?: number | null
 }
 
 export type MapaProdutos = Record<string, ProdutoConhecido>
 
 const inteiroPositivo = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0
+const tipoValido = (v: unknown): v is TipoProduto => v === 'NORMAL' || v === 'DESTAQUE'
 const numeroValido = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
 
 // mescla sem apagar campos já conhecidos e marca o produto como visto agora
 export function registrar(
   mapa: MapaProdutos,
-  parcial: { codigo: number, preco?: number, estoque?: number },
+  parcial: ProdutoParcial,
   agora = Date.now(),
 ): MapaProdutos {
   const atual = mapa[parcial.codigo]
   const novo: ProdutoConhecido = { ...atual, codigo: parcial.codigo, vistoEm: agora }
   if (parcial.preco !== undefined) novo.preco = parcial.preco
   if (parcial.estoque !== undefined) novo.estoque = parcial.estoque
+  if (parcial.tipo !== undefined) novo.tipo = parcial.tipo
+  // o null do Normal não vira pontuação
+  if (parcial.pontuacao !== undefined && parcial.pontuacao !== null) novo.pontuacao = parcial.pontuacao
   return { ...mapa, [parcial.codigo]: novo }
 }
 
@@ -41,6 +59,8 @@ export function lerProdutosDoStorage(json: string | null | undefined): MapaProdu
       if (numeroValido(d.preco)) p.preco = d.preco
       // a saída pode deixar o estoque negativo, e ele precisa continuar como esgotado depois de recarregar
       if (Number.isInteger(d.estoque)) p.estoque = d.estoque as number
+      if (tipoValido(d.tipo)) p.tipo = d.tipo
+      if (Number.isInteger(d.pontuacao) && (d.pontuacao as number) >= 0) p.pontuacao = d.pontuacao as number
       mapa[p.codigo] = p
     }
     return mapa
