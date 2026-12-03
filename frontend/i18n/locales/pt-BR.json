@@ -57,6 +57,7 @@
     "emEstoque": "Em estoque",
     "ultimas": "Última unidade | Últimas {n} unidades",
     "esgotado": "Esgotado",
+    "destaque": "Destaque",
     "novo": "Novo"
   },
   "beneficios": {
@@ -103,11 +104,16 @@
   "painelProdutos": {
     "seo": "Seus produtos",
     "titulo": "Seus produtos",
-    "aviso": "Todo produto novo começa com estoque 0. Depois de cadastrar, use Gerenciar estoque para dar entrada.",
+    "aviso": "Produtos Destaque começam com 10 pontos e ganham 1 ponto a cada 10 unidades vendidas.",
     "tabela": "Produtos que você consultou ou cadastrou neste navegador",
     "codigo": "Código",
     "preco": "Preço",
     "estoque": "Estoque",
+    "tipo": "Tipo",
+    "pontos": "Pontos",
+    "tipoNormal": "Normal",
+    "pontosValor": "{n} ponto | {n} pontos",
+    "pontosLegenda": "de popularidade",
     "situacao": "Situação",
     "acoes": "Ações",
     "repor": "Repor",

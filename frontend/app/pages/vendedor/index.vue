@@ -80,6 +80,20 @@ const rotuloSelo = (estoque?: number) => {
               role="columnheader"
               class="label"
             >
+              {{ t('painelProdutos.tipo') }}
+            </th>
+            <th
+              scope="col"
+              role="columnheader"
+              class="label"
+            >
+              {{ t('painelProdutos.pontos') }}
+            </th>
+            <th
+              scope="col"
+              role="columnheader"
+              class="label"
+            >
               {{ t('painelProdutos.situacao') }}
             </th>
             <th
@@ -97,7 +111,7 @@ const rotuloSelo = (estoque?: number) => {
             role="row"
           >
             <td
-              colspan="5"
+              colspan="7"
               role="cell"
               class="vazio body"
             >
@@ -130,6 +144,39 @@ const rotuloSelo = (estoque?: number) => {
               :data-rotulo="t('painelProdutos.estoque')"
             >
               {{ p.estoque ?? t('painelProdutos.desconhecido') }}
+            </td>
+            <td
+              class="tipo"
+              :class="{ 'com-destaque': p.tipo === 'DESTAQUE' }"
+              role="cell"
+              :data-rotulo="t('painelProdutos.tipo')"
+            >
+              <KBadge
+                v-if="p.tipo === 'DESTAQUE'"
+                tipo="destaque"
+              >
+                {{ t('selo.destaque') }}
+              </KBadge>
+              <span
+                v-else
+                class="secundario"
+              >{{ p.tipo === 'NORMAL' ? t('painelProdutos.tipoNormal') : t('painelProdutos.desconhecido') }}</span>
+              <!-- só no card do celular, no lugar das colunas Tipo e Pontos -->
+              <span
+                v-if="p.tipo === 'DESTAQUE' && p.pontuacao !== undefined"
+                class="pontos-card"
+              >
+                <strong>{{ t('painelProdutos.pontosValor', p.pontuacao) }}</strong>
+                <span class="caption secundario">{{ t('painelProdutos.pontosLegenda') }}</span>
+              </span>
+            </td>
+            <td
+              class="body numero pontos"
+              :class="{ secundario: p.pontuacao === undefined }"
+              role="cell"
+              :data-rotulo="t('painelProdutos.pontos')"
+            >
+              {{ p.pontuacao ?? t('painelProdutos.desconhecido') }}
             </td>
             <td
               class="situacao"
@@ -205,6 +252,8 @@ td {
 tbody tr:last-child > * { border-bottom: 0; }
 thead th { background: var(--color-bg-page); }
 .numero { font-variant-numeric: tabular-nums; }
+.secundario { color: var(--color-text-secondary); }
+.pontos-card { display: none; }
 .acoes { white-space: nowrap; }
 .vazio { padding: var(--spacing-8) var(--spacing-4); text-align: center; color: var(--color-text-secondary); }
 
@@ -244,6 +293,23 @@ thead th { background: var(--color-bg-page); }
   th,
   td { display: block; padding: 0; border: 0; }
 
+  /* a ordem fixa a posição de cada célula; Tipo e Pontos só ocupam espaço no Destaque */
+  .codigo { order: 1; }
+  .situacao { order: 2; }
+  .tipo { order: 3; }
+  .preco { order: 4; }
+  .estoque { order: 5; }
+  .acoes { order: 6; }
+  .pontos { display: none; }
+  .tipo:not(.com-destaque) { display: none; }
+  .tipo.com-destaque {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+  .pontos-card { display: inline-flex; align-items: baseline; gap: var(--spacing-2); }
+
   .codigo,
   .preco,
   .estoque {
@@ -266,8 +332,6 @@ thead th { background: var(--color-bg-page); }
   }
 
   .situacao { justify-self: end; }
-  .preco { grid-row: 2; }
-  .estoque { grid-row: 2; }
 
   .acoes {
     display: flex;

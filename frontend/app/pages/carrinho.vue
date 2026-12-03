@@ -77,7 +77,9 @@ async function finalizar() {
     alerta.value?.$el.focus()
     return
   }
-  for (const { codigo, estoque } of venda.itens) registrar({ codigo, estoque })
+  for (const { codigo, quantidade, estoque } of venda.itens) {
+    registrar({ codigo, estoque, pontuacao: pontuacaoAposVenda(produtos.value.find(p => p.codigo === codigo), quantidade) })
+  }
   guardar(venda)
   esvaziar()
   await navigateTo('/pedido/confirmado')

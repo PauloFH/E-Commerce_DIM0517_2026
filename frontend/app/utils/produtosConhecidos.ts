@@ -41,6 +41,16 @@ export function registrar(
   return { ...mapa, [parcial.codigo]: novo }
 }
 
+// 1 ponto a cada 10 unidades vendidas, a mesma regra do backend
+export const pontosDaVenda = (quantidade: number) => Math.floor(quantidade / 10)
+
+// shortcut: a resposta da venda não traz a pontuação e a API não tem consulta de produto, então a soma é feita aqui
+// sobre o que este navegador já conhece; vendas feitas em outro lugar não aparecem. Trocar quando a API devolver a pontuação.
+export function pontuacaoAposVenda(produto: ProdutoConhecido | undefined, quantidade: number): number | undefined {
+  if (produto?.tipo !== 'DESTAQUE' || produto.pontuacao === undefined) return undefined
+  return Math.min(produto.pontuacao + pontosDaVenda(quantidade), 2_147_483_647)
+}
+
 // mais recentes primeiro
 export function listar(mapa: MapaProdutos): ProdutoConhecido[] {
   return Object.values(mapa).sort((a, b) => b.vistoEm - a.vistoEm)

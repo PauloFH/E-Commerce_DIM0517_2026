@@ -57,6 +57,7 @@
     "emEstoque": "In stock",
     "ultimas": "Last unit | Last {n} units",
     "esgotado": "Out of stock",
+    "destaque": "Featured",
     "novo": "New"
   },
   "beneficios": {
@@ -103,11 +104,16 @@
   "painelProdutos": {
     "seo": "Your products",
     "titulo": "Your products",
-    "aviso": "Every new product starts with stock 0. After registering it, use Manage stock to add units.",
+    "aviso": "Featured products start with 10 points and earn 1 point for every 10 units sold.",
     "tabela": "Products you looked up or registered in this browser",
     "codigo": "Code",
     "preco": "Price",
     "estoque": "Stock",
+    "tipo": "Type",
+    "pontos": "Points",
+    "tipoNormal": "Regular",
+    "pontosValor": "{n} point | {n} points",
+    "pontosLegenda": "of popularity",
     "situacao": "Status",
     "acoes": "Actions",
     "repor": "Restock",
