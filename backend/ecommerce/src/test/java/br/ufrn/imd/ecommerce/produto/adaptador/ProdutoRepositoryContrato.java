@@ -59,14 +59,58 @@ public abstract class ProdutoRepositoryContrato {
 
         repository.somarEstoque(4, 5);
         repository.subtrairEstoque(4, 5);
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
         var baixado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(4, 10));
 
         assertThat(baixado.produtos().get(4).getTipo()).isEqualTo(TipoProduto.DESTAQUE);
-        assertThat(baixado.produtos().get(4).getPontuacao()).isEqualTo(10);
+        assertThat(baixado.produtos().get(4).getPontuacao()).isEqualTo(11);
         var depois = repository.buscar(4).orElseThrow();
         assertThat(depois.getEstoque()).isEqualTo(40);
         assertThat(depois.getTipo()).isEqualTo(TipoProduto.DESTAQUE);
-        assertThat(depois.getPontuacao()).isEqualTo(10);
+        assertThat(depois.getPontuacao()).isEqualTo(11);
+    }
+
+    @Test
+    void baixaSomaUmPontoACadaDezUnidadesSoAoDestaque() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 200, TipoProduto.DESTAQUE, 10));
+
+        var resultado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(1, 54, 4, 54));
+
+        assertThat(resultado.produtos().get(4).getPontuacao()).isEqualTo(15);
+        assertThat(resultado.produtos().get(1).getPontuacao()).isNull();
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(15);
+        assertThat(repository.buscar(1).orElseThrow().getPontuacao()).isNull();
+
+        repository.baixarEstoque(Map.of(4, 9));
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(15);
+        repository.baixarEstoque(Map.of(4, 11));
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(16);
+    }
+
+    @Test
+    void baixaRecusadaNaoMudaAPontuacao() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, 10));
+        Map<Integer, Integer> quantidades = new LinkedHashMap<>();
+        quantidades.put(4, 50);
+        quantidades.put(1, 101);
+
+        assertThat(repository.baixarEstoque(quantidades))
+                .isEqualTo(new ResultadoBaixa.EstoqueInsuficiente(1, 100));
+        assertThat(repository.baixarEstoque(Map.of(4, 50, 99, 1)))
+                .isEqualTo(new ResultadoBaixa.ProdutoInexistente(99));
+
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
+        assertThat(repository.buscar(4).orElseThrow().getEstoque()).isEqualTo(100);
+    }
+
+    @Test
+    void pontuacaoSaturaEmVezDeEstourar() {
+        repository.inserir(
+                new Produto(4, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, Integer.MAX_VALUE - 2));
+
+        repository.baixarEstoque(Map.of(4, 50));
+
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(Integer.MAX_VALUE);
     }
 
     @Test

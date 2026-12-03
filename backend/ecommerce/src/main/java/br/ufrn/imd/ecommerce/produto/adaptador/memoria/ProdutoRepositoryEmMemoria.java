@@ -62,7 +62,10 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
         return resultado;
     }
 
-    /** {@inheritDoc} Confere todos os itens antes de publicar qualquer alteração. */
+    /**
+     * {@inheritDoc} Confere todos os itens antes de publicar qualquer alteração; estoque e
+     * pontuação mudam juntos, sob o mesmo monitor.
+     */
     @Override
     public synchronized ResultadoBaixa baixarEstoque(Map<Integer, Integer> quantidadesPorCodigo) {
         // LinkedHashMap preserva a ordem de iteração do mapa recebido, que define o "primeiro".
@@ -92,7 +95,13 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
 
         for (var item : quantidades.entrySet()) {
             Produto produto = produtos.get(item.getKey());
-            Produto atualizado = comEstoque(produto, produto.getEstoque() - item.getValue());
+            Produto atualizado =
+                    new Produto(
+                            produto.getCodigo(),
+                            produto.getPreco(),
+                            produto.getEstoque() - item.getValue(),
+                            produto.getTipo(),
+                            produto.pontuacaoAposVenda(item.getValue()));
             produtos.put(item.getKey(), atualizado);
             baixados.put(item.getKey(), atualizado);
         }

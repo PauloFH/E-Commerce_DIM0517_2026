@@ -18,8 +18,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Armazenamento em PostgreSQL. A consistência do estoque fica com o banco, sem lock na aplicação: a
- * entrada e a saída usam um único UPDATE cada. A venda trava as linhas com {@code ORDER BY codigo
- * FOR UPDATE} em ordem de código, o que vale entre instâncias da API e evita deadlock.
+ * entrada e a saída usam um único UPDATE cada. A venda, que também soma a pontuação dos destaques
+ * no mesmo UPDATE da baixa, trava as linhas com {@code ORDER BY codigo FOR UPDATE} em ordem de
+ * código, o que vale entre instâncias da API e evita deadlock.
  */
 public final class ProdutoRepositoryPostgres implements ProdutoRepository {
     private static final String ESTOURO_NUMERICO = "22003";
@@ -161,22 +162,26 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
         Map<Integer, Produto> baixados = new LinkedHashMap<>();
 
         for (var item : quantidades.entrySet()) {
+            Produto atual = atuais.get(item.getKey());
+            Integer pontuacao = atual.pontuacaoAposVenda(item.getValue());
+            // Estoque e pontuação no mesmo UPDATE, dentro da transação que trava as linhas.
             int estoque =
                     jdbc.sql(
-                                    "UPDATE produto SET estoque = estoque - ? WHERE codigo = ?"
-                                            + " RETURNING estoque")
-                            .params(item.getValue(), item.getKey())
+                                    "UPDATE produto SET estoque = estoque - ?,"
+                                            + " pontuacao = CASE WHEN tipo = 'DESTAQUE' AND pontuacao IS NOT NULL"
+                                            + " THEN LEAST(pontuacao::bigint + ?, 2147483647)"
+                                            + " ELSE pontuacao END"
+                                            + " WHERE codigo = ? RETURNING estoque")
+                            .params(
+                                    item.getValue(),
+                                    Produto.pontosDaVenda(item.getValue()),
+                                    item.getKey())
                             .query(Integer.class)
                             .single();
-            Produto atual = atuais.get(item.getKey());
             baixados.put(
                     item.getKey(),
                     new Produto(
-                            item.getKey(),
-                            atual.getPreco(),
-                            estoque,
-                            atual.getTipo(),
-                            atual.getPontuacao()));
+                            item.getKey(), atual.getPreco(), estoque, atual.getTipo(), pontuacao));
         }
 
         return new ResultadoBaixa.Baixado(Collections.unmodifiableMap(baixados));

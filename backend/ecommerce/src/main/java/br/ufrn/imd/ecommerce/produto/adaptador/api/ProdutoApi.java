@@ -35,7 +35,7 @@ public interface ProdutoApi {
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação) ou DESTAQUE (começa com 10 pontos). O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação) ou DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas). O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,

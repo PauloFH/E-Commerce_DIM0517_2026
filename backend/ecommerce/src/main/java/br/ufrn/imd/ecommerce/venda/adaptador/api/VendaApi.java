@@ -30,7 +30,7 @@ public interface VendaApi {
     @Operation(
             summary = "Registrar venda",
             description =
-                    "Recebe um ou mais itens com código e quantidade positivos, baixa o estoque de cada produto e calcula o total. A venda é atômica: se algum item for inválido, inexistente ou sem estoque, nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta. Operação não idempotente: cada chamada bem-sucedida baixa o estoque novamente.")
+                    "Recebe um ou mais itens com código e quantidade positivos, baixa o estoque de cada produto e calcula o total. A venda é atômica: se algum item for inválido, inexistente ou sem estoque, nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta. Na mesma operação, cada produto DESTAQUE vendido ganha quantidade / 10 pontos de popularidade (divisão inteira, depois de somar as repetições do código); venda recusada não pontua e produto NORMAL não tem pontuação. A resposta da venda não traz a pontuação. Operação não idempotente: cada chamada bem-sucedida baixa o estoque novamente.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,

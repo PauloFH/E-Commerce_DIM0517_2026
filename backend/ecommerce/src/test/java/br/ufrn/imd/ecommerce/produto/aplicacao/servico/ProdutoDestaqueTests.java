@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.ufrn.imd.ecommerce.produto.adaptador.memoria.ProdutoRepositoryEmMemoria;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
+import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,5 +53,42 @@ class ProdutoDestaqueTests {
         var salvo = service.consultar(new BuscarProdutoDto(2));
         assertThat(salvo.getTipo()).isEqualTo(TipoProduto.DESTAQUE);
         assertThat(salvo.getPontuacao()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("baixa de itens soma quantidade / 10 pontos só ao destaque")
+    void baixaSomaPontosSoAoDestaque() {
+        service.cadastrar(
+                new CadastrarProdutoDto(2, new BigDecimal("10.00"), TipoProduto.DESTAQUE));
+        service.cadastrar(new CadastrarProdutoDto(3, new BigDecimal("10.00"), TipoProduto.NORMAL));
+        service.entrada(new MovimentoEstoqueDto(2, 100));
+        service.entrada(new MovimentoEstoqueDto(3, 100));
+
+        service.baixarItens(Map.of(2, 54, 3, 54));
+
+        assertThat(service.consultar(new BuscarProdutoDto(2)).getPontuacao()).isEqualTo(15);
+        assertThat(service.consultar(new BuscarProdutoDto(3)).getPontuacao()).isNull();
+    }
+
+    @Test
+    @DisplayName("a pontuação satura em Integer.MAX_VALUE em vez de estourar")
+    void pontuacaoSaturaNoLimite() {
+        var produto =
+                new Produto(5, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, Integer.MAX_VALUE - 2);
+
+        assertThat(produto.pontuacaoAposVenda(50)).isEqualTo(Integer.MAX_VALUE);
+    }
+
+    @Test
+    @DisplayName("só o destaque com pontuação ganha pontos na venda")
+    void soODestaqueComPontuacaoGanhaPontos() {
+        var normal = new Produto(5, BigDecimal.ONE, 100, TipoProduto.NORMAL, null);
+        var semPontuacao = new Produto(6, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, null);
+        var destaque = new Produto(7, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, 10);
+
+        assertThat(normal.pontuacaoAposVenda(50)).isNull();
+        assertThat(semPontuacao.pontuacaoAposVenda(50)).isNull();
+        assertThat(destaque.pontuacaoAposVenda(54)).isEqualTo(15);
+        assertThat(destaque.pontuacaoAposVenda(9)).isEqualTo(10);
     }
 }

@@ -80,4 +80,30 @@ public final class Produto {
     public Integer getPontuacao() {
         return pontuacao;
     }
+
+    /**
+     * Pontos que uma venda desta quantidade rende a um destaque: 1 a cada 10 unidades, em divisão
+     * inteira.
+     *
+     * @param quantidade unidades vendidas, positivas
+     * @return pontos ganhos
+     */
+    public static int pontosDaVenda(int quantidade) {
+        return quantidade / 10;
+    }
+
+    /**
+     * Pontuação depois de vender a quantidade; só o destaque pontua e o total satura em {@link
+     * Integer#MAX_VALUE}.
+     *
+     * @param quantidade unidades vendidas, positivas
+     * @return nova pontuação, ou a atual se o produto não pontua
+     */
+    public Integer pontuacaoAposVenda(int quantidade) {
+        if (tipo != TipoProduto.DESTAQUE || pontuacao == null) {
+            return pontuacao;
+        }
+
+        return (int) Math.min((long) pontuacao + pontosDaVenda(quantidade), Integer.MAX_VALUE);
+    }
 }
