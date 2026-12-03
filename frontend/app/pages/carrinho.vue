@@ -8,7 +8,7 @@ type ErroLinha = Extract<ErroVenda, { codigo: number }>
 const { t, locale } = useI18n()
 const { itens, total: unidades, alterarQuantidade, remover: removerDoCarrinho, esvaziar } = useCarrinho()
 const { produtos, registrar } = useProdutosConhecidos()
-const { registrarVenda } = useLoja()
+const { registrarVenda, consultarEstoque } = useLoja()
 const { guardar } = useUltimoPedido()
 
 useHead({ title: () => `${t('paginas.carrinho.titulo')} · kompraki` })
@@ -28,9 +28,7 @@ const precoDe = (codigo: number) => produtos.value.find(p => p.codigo === codigo
 const estimativa = computed(() => estimarTotal(itens.value, precoDe))
 
 function textoDoErro(erro: ErroVenda, linha = false) {
-  if (erro.tipo === 'estoque') {
-    return t(linha ? 'paginas.carrinho.erros.estoqueLinha' : 'paginas.carrinho.erros.estoque', { codigo: erro.codigo, n: erro.disponivel })
-  }
+  if (erro.tipo === 'estoque') return erro.mensagem
   if (erro.tipo === 'inexistente') return t(linha ? 'paginas.carrinho.erros.naoExisteLinha' : 'paginas.carrinho.erros.naoExiste', { codigo: erro.codigo })
   return t(erro.tipo === 'rede' ? 'erros.rede' : 'erros.generico')
 }
@@ -59,8 +57,12 @@ function remover(codigo: number) {
   removerDoCarrinho(codigo)
 }
 
+// a cada envio uma geração nova: a reconsulta de um envio antigo não sobrescreve o estoque de uma venda mais nova
+let envio = 0
+
 async function finalizar() {
   if (enviando.value || !itens.value.length) return
+  const geracao = ++envio
   erroGeral.value = undefined
   errosLinha.value = {}
   enviando.value = true
@@ -75,6 +77,16 @@ async function finalizar() {
     enviando.value = false
     await nextTick()
     alerta.value?.$el.focus()
+    // o 409 não informa o disponível: reconsulta para atualizar o limite conhecido do produto
+    if (classificado.tipo === 'estoque') {
+      try {
+        const { estoque } = await consultarEstoque(classificado.codigo)
+        if (geracao === envio) registrar({ codigo: classificado.codigo, estoque })
+      }
+      catch {
+        // a mensagem do 409 já está na tela; sem a consulta o limite conhecido só fica defasado
+      }
+    }
     return
   }
   for (const { codigo, estoque, pontuacao } of venda.itens) registrar({ codigo, estoque, pontuacao })

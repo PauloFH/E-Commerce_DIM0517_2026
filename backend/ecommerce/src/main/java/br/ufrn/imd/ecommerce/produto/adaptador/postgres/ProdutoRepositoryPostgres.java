@@ -2,6 +2,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.postgres;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.sql.ResultSet;
@@ -70,13 +71,25 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
                 "UPDATE produto SET estoque = estoque + ? WHERE codigo = ?" + " RETURNING estoque");
     }
 
-    /** {@inheritDoc} O estouro do integer vira {@link ArithmeticException}, sem alterar a linha. */
+    /**
+     * {@inheritDoc} Um único UPDATE condicional; se ele não alterar nada, a existência do produto
+     * decide entre inexistente e estoque insuficiente.
+     */
     @Override
     public Optional<Integer> subtrairEstoque(Integer codigo, int quantidade) {
-        return ajustarEstoque(
-                codigo,
-                quantidade,
-                "UPDATE produto SET estoque = estoque - ? WHERE codigo = ?" + " RETURNING estoque");
+        Optional<Integer> estoque =
+                jdbc.sql(
+                                "UPDATE produto SET estoque = estoque - ? WHERE codigo = ?"
+                                        + " AND estoque >= ? RETURNING estoque")
+                        .params(quantidade, codigo, quantidade)
+                        .query(Integer.class)
+                        .optional();
+
+        if (estoque.isEmpty() && buscar(codigo).isPresent()) {
+            throw new EstoqueInsuficienteException(codigo);
+        }
+
+        return estoque;
     }
 
     private Optional<Integer> ajustarEstoque(Integer codigo, int quantidade, String comando) {

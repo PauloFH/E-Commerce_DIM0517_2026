@@ -2,6 +2,8 @@
 export interface ErroCampo {
   chave: string
   params?: Record<string, unknown>
+  // texto já pronto (ex.: mensagem do servidor), que tem prioridade sobre a chave
+  texto?: string
 }
 
 const LIMITE_ESTOQUE = 2_147_483_647

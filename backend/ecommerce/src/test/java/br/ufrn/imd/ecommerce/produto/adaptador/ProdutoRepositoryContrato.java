@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
@@ -114,22 +115,44 @@ public abstract class ProdutoRepositoryContrato {
     }
 
     @Test
-    void subtraiAlemDoSaldoEContinuaRecusandoVendaEmLote() {
+    void subtraiSomenteQuandoOEstoqueCobreAQuantidade() {
         assertThat(repository.subtrairEstoque(99, 10)).isEmpty();
         assertThat(repository.subtrairEstoque(2, 95)).contains(5);
-        assertThat(repository.subtrairEstoque(2, 10)).contains(-5);
-        assertThat(repository.baixarEstoque(Map.of(1, 1, 2, 1)))
-                .isEqualTo(new ResultadoBaixa.EstoqueInsuficiente(2, -5));
-        assertEstoques(100, -5);
+        assertThatThrownBy(() -> repository.subtrairEstoque(2, 6))
+                .isInstanceOf(EstoqueInsuficienteException.class)
+                .satisfies(e ->
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(2));
+        assertEstoques(100, 5);
+        assertThat(repository.subtrairEstoque(2, 5)).contains(0);
+        assertThatThrownBy(() -> repository.subtrairEstoque(2, 1))
+                .isInstanceOf(EstoqueInsuficienteException.class);
+        assertEstoques(100, 0);
     }
 
     @Test
-    void subtraiAteOLimiteEPreservaSaldoEmCasoDeEstouro() {
-        repository.inserir(new Produto(3, BigDecimal.ONE, -1));
-        assertThat(repository.subtrairEstoque(3, Integer.MAX_VALUE)).contains(Integer.MIN_VALUE);
-        assertThatThrownBy(() -> repository.subtrairEstoque(3, 1))
-                .isInstanceOf(ArithmeticException.class);
-        assertThat(repository.buscar(3).orElseThrow().getEstoque()).isEqualTo(Integer.MIN_VALUE);
+    @Timeout(15)
+    void saidasConcorrentesNaoConsomemAlemDoDisponivel() throws Exception {
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<Boolean>> tarefas = new ArrayList<>();
+            for (int i = 0; i < 200; i++) {
+                tarefas.add(() -> {
+                    try {
+                        repository.subtrairEstoque(1, 1);
+                        return true;
+                    } catch (EstoqueInsuficienteException esperada) {
+                        return false;
+                    }
+                });
+            }
+            int sucessos = 0;
+            for (var resultado : executor.invokeAll(tarefas)) {
+                if (resultado.get()) {
+                    sucessos++;
+                }
+            }
+            assertThat(sucessos).isEqualTo(100);
+        }
+        assertEstoques(0, 100);
     }
 
     @Test

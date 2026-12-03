@@ -9,6 +9,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoJaExisteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
@@ -151,28 +152,24 @@ public final class ProdutoService implements BaixaDeEstoque {
     }
 
     /**
-     * Registra uma saída de estoque atomicamente, inclusive quando o saldo fica negativo.
+     * Registra uma saída de estoque atomicamente; a saída pode zerar o estoque, mas nunca o deixa
+     * negativo.
      *
      * @param dados código e quantidade em unidades
      * @return estoque após a saída
      * @throws ConstraintViolationException se algum campo for inválido
      * @throws ProdutoNaoEncontradoException se o produto não existir
-     * @throws DadosInvalidosException se a entrada for nula ou o estoque exceder o limite inteiro
+     * @throws EstoqueInsuficienteException se a quantidade for maior que o estoque; nada muda
+     * @throws DadosInvalidosException se a entrada for nula
      */
     public Integer saida(MovimentoEstoqueDto dados) {
         validar(dados);
-        Integer estoque;
-
-        try {
-            estoque =
-                    repository
-                            .subtrairEstoque(dados.codigo(), dados.quantidade())
-                            .orElseThrow(() ->
-                                    new ProdutoNaoEncontradoException(
-                                            "produto.nao.encontrado", dados.codigo()));
-        } catch (ArithmeticException exception) {
-            throw new DadosInvalidosException("produto.estoque.limite.excedido", dados.codigo());
-        }
+        Integer estoque =
+                repository
+                        .subtrairEstoque(dados.codigo(), dados.quantidade())
+                        .orElseThrow(() ->
+                                new ProdutoNaoEncontradoException(
+                                        "produto.nao.encontrado", dados.codigo()));
 
         publicador.publicar(
                 new EstoqueSaiu(
@@ -190,8 +187,8 @@ public final class ProdutoService implements BaixaDeEstoque {
      * @param quantidadesPorCodigo unidades positivas por código positivo, sem nulos
      * @return preço e estoque resultante de cada código, na ordem do mapa recebido
      * @throws ProdutoNaoEncontradoException se algum produto não existir
-     * @throws DadosInvalidosException se o mapa for nulo, vazio ou inválido, ou faltar estoque; os
-     *     argumentos do estoque insuficiente são o disponível e o código
+     * @throws EstoqueInsuficienteException se faltar estoque; informa o primeiro item sem estoque
+     * @throws DadosInvalidosException se o mapa for nulo, vazio ou inválido
      */
     @Override
     public Map<Integer, ItemBaixado> baixarItens(Map<Integer, Integer> quantidadesPorCodigo) {
@@ -214,10 +211,7 @@ public final class ProdutoService implements BaixaDeEstoque {
                     throw new ProdutoNaoEncontradoException(
                             "produto.nao.encontrado", inexistente.codigo());
             case ResultadoBaixa.EstoqueInsuficiente insuficiente ->
-                    throw new DadosInvalidosException(
-                            "produto.estoque.insuficiente",
-                            insuficiente.disponivel(),
-                            insuficiente.codigo());
+                    throw new EstoqueInsuficienteException(insuficiente.codigo());
         };
     }
 

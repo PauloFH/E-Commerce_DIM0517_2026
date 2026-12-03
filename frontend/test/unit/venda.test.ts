@@ -22,11 +22,9 @@ describe('estimarTotal', () => {
 describe('classificarErroVenda', () => {
   const problema = (extra: object) => ({ status: 409, title: 't', detail: 'd', ...extra })
 
-  it('estoque insuficiente lê [disponível, código]', () => {
-    expect(classificarErroVenda(problema({ codigoErro: 'produto.estoque.insuficiente', argumentos: [3, 456] })))
-      .toEqual({ tipo: 'estoque', codigo: 456, disponivel: 3 })
-    expect(classificarErroVenda(problema({ codigoErro: 'produto.estoque.insuficiente', argumentos: ['0', '456'] })))
-      .toEqual({ tipo: 'estoque', codigo: 456, disponivel: 0 })
+  it('estoque insuficiente (409) lê o código da frase do campo erro', () => {
+    expect(classificarErroVenda(problema({ erro: 'Estoque insuficiente para o produto 456' })))
+      .toEqual({ tipo: 'estoque', codigo: 456, mensagem: 'Estoque insuficiente para o produto 456' })
   })
 
   it('produto inexistente lê o código', () => {
@@ -37,7 +35,8 @@ describe('classificarErroVenda', () => {
   it('status 0 é rede; validação, argumentos ruins e códigos desconhecidos são genéricos', () => {
     expect(classificarErroVenda(problema({ status: 0 }))).toEqual({ tipo: 'rede' })
     expect(classificarErroVenda(problema({ status: 400, erros: [{ campo: 'itens[1].quantidade', chave: 'x' }] }))).toEqual({ tipo: 'generico' })
-    expect(classificarErroVenda(problema({ codigoErro: 'produto.estoque.insuficiente', argumentos: ['x'] }))).toEqual({ tipo: 'generico' })
+    expect(classificarErroVenda(problema({ erro: 'sem código' }))).toEqual({ tipo: 'generico' })
+    expect(classificarErroVenda(problema({ status: 400, erro: 'Estoque insuficiente para o produto 456' }))).toEqual({ tipo: 'generico' })
     expect(classificarErroVenda(problema({ codigoErro: 'produto.nao.encontrado' }))).toEqual({ tipo: 'generico' })
     expect(classificarErroVenda(problema({ status: 500 }))).toEqual({ tipo: 'generico' })
   })

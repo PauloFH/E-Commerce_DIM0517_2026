@@ -160,8 +160,6 @@
         "continuar": "Keep shopping"
       },
       "erros": {
-        "estoque": "Not enough stock for product {codigo}: {n} unit available. | Not enough stock for product {codigo}: {n} units available.",
-        "estoqueLinha": "Not enough stock: {n} unit available. | Not enough stock: {n} units available.",
         "naoExiste": "Product {codigo} no longer exists. Remove it from the cart to continue.",
         "naoExisteLinha": "Product {codigo} no longer exists."
       }
@@ -233,7 +231,6 @@
         "ajuste": "Adjustment"
       },
       "confirmacao": "Write off {n} unit of product {codigo}? Stock goes from {antes} to {depois}. | Write off {n} units of product {codigo}? Stock goes from {antes} to {depois}.",
-      "avisoSaldoNegativo": "Stock will go negative and the product will show as out of stock in the store until it is restocked.",
       "motivoInformativo": "Reason: {motivo} (informational only)",
       "confirmarBaixa": "Confirm write-off",
       "cancelar": "Cancel",
@@ -245,7 +242,7 @@
         "naoEncontrado": "Product {codigo} not found.",
         "quantidadeInvalida": "Enter a whole quantity greater than zero.",
         "quantidadeLimite": "Quantity above the stock limit.",
-        "saldoLimite": "The write-off would take stock below the allowed limit."
+        "estoqueInsuficiente": "Insufficient stock: {n} unit available. | Insufficient stock: {n} units available."
       }
     }
   },

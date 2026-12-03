@@ -9,7 +9,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.servico.ProdutoService;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.estoque.BaixaDeEstoque;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -44,7 +45,7 @@ class VendaServiceTests {
     private ProdutoService produtos;
     private VendaService service;
     private static final Instant INSTANTE = Instant.parse("2026-03-04T05:06:07.123456Z");
-    private final List<Object> eventos = new ArrayList<>();
+    private final List<Object> eventos = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeAll
     static void criarValidator() {
@@ -73,7 +74,7 @@ class VendaServiceTests {
         service.vender(List.of(new ItemVenda(123, 2), new ItemVenda(123, 1)));
 
         assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(123, 6))))
-                .isInstanceOf(DadosInvalidosException.class);
+                .isInstanceOf(EstoqueInsuficienteException.class);
         assertThat(eventos)
                 .usingRecursiveComparison()
                 .ignoringFields("id")
@@ -127,11 +128,9 @@ class VendaServiceTests {
     void codigoRepetidoNaoDeixaEstoqueNegativo() {
         cadastrar(1, "1", 4);
         assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(1, 3), new ItemVenda(1, 3))))
-                .isInstanceOf(DadosInvalidosException.class)
-                .hasMessage("produto.estoque.insuficiente")
+                .isInstanceOf(EstoqueInsuficienteException.class)
                 .satisfies(e ->
-                        assertThat(((DadosInvalidosException) e).getArgumentos())
-                                .containsExactly(4, 1));
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(1));
         assertThat(estoque(1)).isEqualTo(4);
         var resultado = service.vender(List.of(new ItemVenda(1, 2), new ItemVenda(1, 2)));
         assertThat(resultado.itens())
@@ -144,11 +143,25 @@ class VendaServiceTests {
         cadastrar(1, "1", 10);
         cadastrar(2, "1", 5);
         assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(1, 3), new ItemVenda(2, 6))))
-                .isInstanceOf(DadosInvalidosException.class)
-                .hasMessage("produto.estoque.insuficiente")
+                .isInstanceOf(EstoqueInsuficienteException.class)
                 .satisfies(e ->
-                        assertThat(((DadosInvalidosException) e).getArgumentos())
-                                .containsExactly(5, 2));
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(2));
+        assertThat(estoque(1)).isEqualTo(10);
+        assertThat(estoque(2)).isEqualTo(5);
+    }
+
+    @Test
+    void estoqueInsuficienteInformaOPrimeiroItemSemEstoqueNaOrdemRecebida() {
+        cadastrar(1, "1", 10);
+        cadastrar(2, "1", 5);
+        assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(2, 6), new ItemVenda(1, 11))))
+                .isInstanceOf(EstoqueInsuficienteException.class)
+                .satisfies(e ->
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(2));
+        assertThatThrownBy(() -> service.vender(List.of(new ItemVenda(1, 11), new ItemVenda(2, 6))))
+                .isInstanceOf(EstoqueInsuficienteException.class)
+                .satisfies(e ->
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(1));
         assertThat(estoque(1)).isEqualTo(10);
         assertThat(estoque(2)).isEqualTo(5);
     }
@@ -248,7 +261,7 @@ class VendaServiceTests {
                                         new ItemVenda(2, 1),
                                         new ItemVenda(1, 2)));
                         vendas.incrementAndGet();
-                    } catch (DadosInvalidosException esperada) {
+                    } catch (EstoqueInsuficienteException esperada) {
                         // estoque esgotado: a venda inteira é recusada
                     }
                 }

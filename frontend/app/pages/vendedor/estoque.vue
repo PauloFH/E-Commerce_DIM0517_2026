@@ -55,7 +55,7 @@ const rotuloSelo = computed(() => {
   return t('selo.esgotado')
 })
 
-const textoErro = (erro?: ErroCampo) => (erro ? t(erro.chave, erro.params ?? {}) : undefined)
+const textoErro = (erro?: ErroCampo) => (erro ? (erro.texto ?? t(erro.chave, erro.params ?? {})) : undefined)
 
 watch(codigo, () => (erroCodigo.value = undefined))
 watch([quantidade, quantidadeBaixa], () => (erroQuantidade.value = undefined))
@@ -117,13 +117,14 @@ async function repor() {
     erroQuantidade.value = resultado.erro
     return
   }
-  const { codigo: numero, estoque: antes } = produto.value
+  const { codigo: numero } = produto.value
   ocupado.value = true
   try {
     const { estoque: depois } = await darEntrada(numero, resultado.valor)
     produto.value = { codigo: numero, estoque: depois }
     registrar({ codigo: numero, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes, depois }
+    // o antes sai da resposta: outra operação pode ter mudado o estoque desde a consulta
+    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes: depois - resultado.valor, depois }
     quantidade.value = ''
   }
   catch (erro) {
@@ -141,15 +142,41 @@ async function repor() {
   }
 }
 
-function pedirBaixa() {
-  if (!produto.value) return
+// texto é a frase do 409, que vem pronta do servidor
+const estoqueInsuficiente = (n: number, texto?: string): ErroCampo => ({ chave: 'paginas.estoque.erros.estoqueInsuficiente', params: { n }, texto })
+
+async function pedirBaixa() {
+  if (!produto.value || ocupado.value) return
   limparMensagens()
   const resultado = validarQuantidade(quantidadeBaixa.value)
   if ('erro' in resultado) {
     erroQuantidade.value = resultado.erro
     return
   }
-  const { codigo: numero, estoque: antes } = produto.value
+  const numero = produto.value.codigo
+  let antes = produto.value.estoque
+  let semConsulta = false
+  if (resultado.valor > antes) {
+    // o estoque em tela pode estar defasado (outra reposição): confere no servidor antes de bloquear
+    ocupado.value = true
+    try {
+      const { estoque } = await consultarEstoque(numero)
+      if (produto.value?.codigo !== numero) return
+      antes = estoque
+      produto.value = { codigo: numero, estoque }
+      registrar({ codigo: numero, estoque })
+    }
+    catch {
+      semConsulta = true // segue para a confirmação: o servidor decide (409)
+    }
+    finally {
+      ocupado.value = false
+    }
+    if (!semConsulta && resultado.valor > antes) {
+      erroQuantidade.value = estoqueInsuficiente(antes)
+      return
+    }
+  }
   pendente.value = { codigo: numero, quantidade: resultado.valor, antes, depois: antes - resultado.valor }
 }
 
@@ -168,14 +195,21 @@ async function confirmarBaixa() {
   }
   catch (erro) {
     const problema = erro as ProblemDetail
-    if (problema.codigoErro === 'produto.estoque.limite.excedido') {
-      erroQuantidade.value = { chave: 'paginas.estoque.erros.saldoLimite' }
-    }
-    else if (problema.status === 400 && problema.erros?.some(campo => campo.campo === 'quantidade')) {
-      erroQuantidade.value = { chave: 'paginas.estoque.erros.quantidadeInvalida' }
+    if (problema.status !== 409) {
+      tratarFalha(erro, baixa.codigo)
     }
     else {
-      tratarFalha(erro, baixa.codigo)
+      // o 409 não traz o disponível: o estoque mudou depois da consulta, então consulta de novo
+      erroQuantidade.value = estoqueInsuficiente(baixa.antes, problema.erro)
+      try {
+        const { estoque } = await consultarEstoque(baixa.codigo)
+        produto.value = { codigo: baixa.codigo, estoque }
+        registrar({ codigo: baixa.codigo, estoque })
+        erroQuantidade.value = estoqueInsuficiente(estoque, problema.erro)
+      }
+      catch (falhaConsulta) {
+        tratarFalha(falhaConsulta, baixa.codigo)
+      }
     }
   }
   finally {
@@ -273,10 +307,7 @@ onMounted(() => {
             <dt class="caption">
               {{ t('paginas.estoque.resumo.estoque') }}
             </dt>
-            <dd
-              class="heading-sm"
-              :class="{ 'saldo-negativo': produto.estoque < 0 }"
-            >
+            <dd class="heading-sm">
               {{ t('paginas.estoque.resumo.unidades', produto.estoque) }}
             </dd>
           </div>
@@ -355,17 +386,9 @@ onMounted(() => {
               v-if="pendente"
               class="conteudo-aba pilha"
             >
-              <div class="avisos">
-                <KAlert tipo="atencao">
-                  {{ t('paginas.estoque.confirmacao', { ...pendente, n: pendente.quantidade }) }}
-                </KAlert>
-                <KAlert
-                  v-if="pendente.depois < 0"
-                  tipo="atencao"
-                >
-                  {{ t('paginas.estoque.avisoSaldoNegativo') }}
-                </KAlert>
-              </div>
+              <KAlert tipo="atencao">
+                {{ t('paginas.estoque.confirmacao', { ...pendente, n: pendente.quantidade }) }}
+              </KAlert>
               <p class="caption">
                 {{ t('paginas.estoque.motivoInformativo', { motivo: t(`paginas.estoque.motivos.${motivo}`) }) }}
               </p>
@@ -489,7 +512,6 @@ onMounted(() => {
 
 .resumo dt { color: var(--color-text-secondary); }
 .resumo dd { margin: 0; }
-.saldo-negativo { color: var(--color-text-danger-strong); }
 
 .abas {
   display: flex;
@@ -536,8 +558,6 @@ onMounted(() => {
   background: var(--color-bg-info);
   color: var(--color-text-brand);
 }
-
-.avisos { display: grid; gap: var(--spacing-2); width: 100%; }
 
 .botoes { display: flex; flex-wrap: wrap; gap: var(--spacing-3); }
 

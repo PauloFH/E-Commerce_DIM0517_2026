@@ -3,7 +3,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.postgres;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
@@ -48,7 +48,7 @@ class ProdutoPostgresProfileTests {
     }
 
     @Test
-    void saidaAcimaDoSaldoRetorna200EPersisteNoPostgres() throws Exception {
+    void saidaAcimaDoSaldoRetorna409ESemAlterarNoPostgres() throws Exception {
         int codigo = 900_002;
         assertThat(repository.inserir(new Produto(codigo, BigDecimal.ONE, 5))).isTrue();
 
@@ -56,9 +56,15 @@ class ProdutoPostgresProfileTests {
                         put("/loja/produto/{codigo}/saida", codigo)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"quantidade\":10}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estoque").value(-5));
-        assertThat(repository.buscar(codigo).orElseThrow().getEstoque()).isEqualTo(-5);
+                .andExpect(status().isConflict())
+                .andExpect(
+                        content()
+                                .json(
+                                        "{\"erro\":\"Estoque insuficiente para o produto "
+                                                + codigo
+                                                + "\"}",
+                                        true));
+        assertThat(repository.buscar(codigo).orElseThrow().getEstoque()).isEqualTo(5);
     }
 
     @ParameterizedTest

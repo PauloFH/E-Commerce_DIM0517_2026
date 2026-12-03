@@ -8,7 +8,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.servico.ProdutoService;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import br.ufrn.imd.ecommerce.venda.aplicacao.dto.ItemVenda;
@@ -95,7 +95,7 @@ class VendaDestaqueTests {
         cadastrarComEstoque(3, TipoProduto.NORMAL, 5);
 
         assertThatThrownBy(() -> vender(new ItemVenda(2, 50), new ItemVenda(3, 6)))
-                .isInstanceOf(DadosInvalidosException.class);
+                .isInstanceOf(EstoqueInsuficienteException.class);
 
         assertThat(pontuacao(2)).isEqualTo(10);
         assertThat(produtos.consultar(new BuscarProdutoDto(2)).getEstoque()).isEqualTo(100);

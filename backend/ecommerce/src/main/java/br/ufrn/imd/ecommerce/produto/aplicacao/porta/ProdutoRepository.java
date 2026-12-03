@@ -1,5 +1,6 @@
 package br.ufrn.imd.ecommerce.produto.aplicacao.porta;
 
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import java.util.Map;
 import java.util.Optional;
@@ -37,12 +38,12 @@ public interface ProdutoRepository {
     Optional<Integer> somarEstoque(Integer codigo, int quantidade);
 
     /**
-     * Subtrai unidades atomicamente e permite saldo negativo. Em caso de estouro, preserva o saldo.
+     * Subtrai unidades atomicamente, somente se o estoque cobrir a quantidade; zerar é permitido.
      *
      * @param codigo identificador
      * @param quantidade unidades positivas a subtrair
      * @return novo estoque ou vazio se o produto não existe
-     * @throws ArithmeticException se o estoque ficar abaixo de Integer.MIN_VALUE
+     * @throws EstoqueInsuficienteException se o estoque for menor que a quantidade; nada muda
      */
     Optional<Integer> subtrairEstoque(Integer codigo, int quantidade);
 

@@ -2,6 +2,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.memoria;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,14 +48,18 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
         return resultado;
     }
 
-    /** {@inheritDoc} Substitui o produto somente após calcular o novo estoque. */
+    /** {@inheritDoc} Confere o estoque antes de substituir o produto. */
     @Override
     public synchronized Optional<Integer> subtrairEstoque(Integer codigo, int quantidade) {
         Produto produto = produtos.get(codigo);
         Optional<Integer> resultado = Optional.empty();
 
         if (produto != null) {
-            int estoque = Math.subtractExact(produto.getEstoque(), quantidade);
+            if (produto.getEstoque() < quantidade) {
+                throw new EstoqueInsuficienteException(codigo);
+            }
+
+            int estoque = produto.getEstoque() - quantidade;
             produtos.put(codigo, comEstoque(produto, estoque));
             resultado = Optional.of(estoque);
         }
