@@ -278,30 +278,19 @@ class ProdutoApiTests {
     }
 
     @Test
-    void saidaMaiorQueOEstoqueRetorna200ComSaldoNegativo() throws Exception {
+    void saidaMaiorQueOEstoqueRetorna409ComCorpoExatoSemAlterar() throws Exception {
         int codigo = CODIGOS.incrementAndGet();
         cadastrar(codigo, 5);
+        var esperado = "{\"erro\":\"Estoque insuficiente para o produto " + codigo + "\"}";
         saida(codigo, "{\"quantidade\":10}")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.codigo").value(codigo))
-                .andExpect(jsonPath("$.estoque").value(-5));
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(esperado, true));
+        saida(codigo, "{\"quantidade\":10}", "en")
+                .andExpect(status().isConflict())
+                .andExpect(content().json(esperado, true));
         mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
-                .andExpect(jsonPath("$.estoque").value(-5));
-    }
-
-    @Test
-    void saidaAbaixoDoLimiteRetorna400SemAlterar() throws Exception {
-        int codigo = CODIGOS.incrementAndGet();
-        cadastrar(codigo, 0);
-        saida(codigo, "{\"quantidade\":2147483647}").andExpect(status().isOk());
-        saida(codigo, "{\"quantidade\":1}").andExpect(status().isOk());
-
-        saida(codigo, "{\"quantidade\":1}")
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.limite.excedido"));
-        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
-                .andExpect(jsonPath("$.estoque").value(Integer.MIN_VALUE));
+                .andExpect(jsonPath("$.estoque").value(5));
     }
 
     @Test

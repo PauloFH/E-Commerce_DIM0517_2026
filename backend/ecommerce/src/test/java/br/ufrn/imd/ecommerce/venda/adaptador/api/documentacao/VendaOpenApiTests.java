@@ -54,6 +54,10 @@ class VendaOpenApiTests {
                                 .value("#/components/schemas/Problema"))
                 .andExpect(
                         jsonPath(
+                                        "$.paths['/loja/venda'].post.responses['409'].content['application/json'].example.erro")
+                                .value("Estoque insuficiente para o produto 123"))
+                .andExpect(
+                        jsonPath(
                                 "$.paths['/loja/venda'].post.requestBody.content['application/json'].schema.required",
                                 contains("itens")))
                 .andExpect(

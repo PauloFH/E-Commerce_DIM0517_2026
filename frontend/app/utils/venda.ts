@@ -2,7 +2,7 @@ import type { ProblemDetail, Venda } from '~/utils/api'
 import type { ItemCarrinho } from '~/utils/carrinho'
 
 export type ErroVenda
-  = | { tipo: 'estoque', codigo: number, disponivel: number }
+  = | { tipo: 'estoque', codigo: number, mensagem: string }
     | { tipo: 'inexistente', codigo: number }
     | { tipo: 'rede' | 'generico' }
 
@@ -25,17 +25,16 @@ export function estimarTotal(itens: ItemCarrinho[], preco: (codigo: number) => n
 
 const inteiro = (v: unknown) => (Number.isInteger(Number(v)) && v !== null && v !== '' ? Number(v) : undefined)
 
-// o código de erro é estável; os textos mostrados vêm sempre do i18n do front
+// o código de erro é estável; os textos vêm do i18n do front, exceto o do 409 de estoque, que o servidor devolve pronto
 export function classificarErroVenda(problema: ProblemDetail): ErroVenda {
   if (problema.status === 0) return { tipo: 'rede' }
-  const [a, b] = problema.argumentos ?? []
-  if (problema.codigoErro === 'produto.estoque.insuficiente') {
-    const disponivel = inteiro(a)
-    const codigo = inteiro(b)
-    if (disponivel !== undefined && codigo !== undefined) return { tipo: 'estoque', codigo, disponivel }
+  // o 409 é {"erro": "Estoque insuficiente para o produto <codigo>"}: o código é o último número da frase
+  if (problema.status === 409 && problema.erro) {
+    const codigo = inteiro(/(\d+)\s*$/.exec(problema.erro)?.[1])
+    if (codigo !== undefined) return { tipo: 'estoque', codigo, mensagem: problema.erro }
   }
   if (problema.codigoErro === 'produto.nao.encontrado') {
-    const codigo = inteiro(a)
+    const codigo = inteiro(problema.argumentos?.[0])
     if (codigo !== undefined) return { tipo: 'inexistente', codigo }
   }
   return { tipo: 'generico' }

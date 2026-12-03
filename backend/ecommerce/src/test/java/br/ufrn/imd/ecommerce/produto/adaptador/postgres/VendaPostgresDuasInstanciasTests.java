@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.ufrn.imd.ecommerce.compartilhado.ExcecaoNegocio;
 import br.ufrn.imd.ecommerce.produto.aplicacao.servico.ProdutoService;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import br.ufrn.imd.ecommerce.venda.aplicacao.dto.ItemVenda;
 import br.ufrn.imd.ecommerce.venda.aplicacao.servico.VendaService;
@@ -72,7 +73,7 @@ class VendaPostgresDuasInstanciasTests {
                         for (ItemVenda item : pedido) {
                             vendidos.get(item.codigo()).addAndGet(item.quantidade());
                         }
-                    } catch (ExcecaoNegocio recusa) {
+                    } catch (ExcecaoNegocio | EstoqueInsuficienteException recusa) {
                         recusadas.incrementAndGet();
                     }
                 }

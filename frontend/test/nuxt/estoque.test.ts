@@ -128,52 +128,51 @@ describe('página Gerenciar estoque', () => {
       expect(painel(pagina).find<HTMLInputElement>('input').element.value).toBe('10')
     })
 
-    it('mostra dois avisos antes da baixa e exibe o saldo negativo após confirmar', async () => {
-      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 5 })
-      darSaida.mockResolvedValue({ codigo: 123, estoque: -5 })
+    it('quantidade maior que o estoque mostra o erro sem chamar a API', async () => {
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '20')
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente: há 15 unidades.')
+      expect(painel(pagina).find('[role="status"]').exists()).toBe(false)
+      expect(darSaida).not.toHaveBeenCalled()
+    })
+
+    it('quantidade acima do estoque em tela consulta o servidor e segue se o estoque foi reposto', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 5 }).mockResolvedValueOnce({ codigo: 123, estoque: 12 })
       const pagina = await abrirBaixa()
       await pedir(pagina, '10')
 
+      expect(consultarEstoque).toHaveBeenCalledTimes(2)
+      expect(painel(pagina).find('p[role="alert"]').exists()).toBe(false)
+      expect(painel(pagina).text()).toContain('O estoque vai de 12 para 2.')
+      expect(pagina.find('dl').text()).toContain('12 unidades')
       expect(darSaida).not.toHaveBeenCalled()
-      expect(painel(pagina).findAll('[role="status"]').map(aviso => aviso.text())).toEqual([
-        'Dar baixa de 10 unidades do produto 123? O estoque vai de 5 para -5.',
-        'O estoque ficará negativo e o produto aparecerá como esgotado na loja até a próxima reposição.',
-      ])
-
-      await botao(pagina, 'Confirmar baixa').trigger('click')
-      await flushPromises()
-
-      expect(darSaida).toHaveBeenCalledExactlyOnceWith(123, 10)
-      expect(pagina.find('[role="status"]').text()).toContain('foi de 5 para -5 unidades.')
-      expect(pagina.find('dl .saldo-negativo').text()).toBe('-5 unidades')
-      expect(pagina.find('dl').text()).toContain('Esgotado')
     })
 
-    it('traduz os avisos e permite cancelar quando o saldo ficaria negativo', async () => {
+    it('quantidade acima do estoque em tela bloqueia com o estoque atualizado do servidor', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 8 }).mockResolvedValueOnce({ codigo: 123, estoque: 5 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+
+      expect(consultarEstoque).toHaveBeenCalledTimes(2)
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente: há 5 unidades.')
+      expect(pagina.find('dl').text()).toContain('5 unidades')
+    })
+
+    it('se a consulta falhar, segue para a confirmação e o servidor decide', async () => {
+      consultarEstoque.mockResolvedValueOnce({ codigo: 123, estoque: 5 }).mockRejectedValueOnce({ status: 0 })
+      const pagina = await abrirBaixa()
+      await pedir(pagina, '10')
+
+      expect(painel(pagina).find('p[role="alert"]').exists()).toBe(false)
+      expect(painel(pagina).text()).toContain('Dar baixa de 10 unidades do produto 123?')
+    })
+
+    it('traduz o erro de estoque insuficiente', async () => {
       await useNuxtApp().$i18n.setLocale('en')
-      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 5 })
       const pagina = await abrirBaixa()
-      await pedir(pagina, '10')
-
-      expect(painel(pagina).findAll('[role="status"]').map(aviso => aviso.text())).toEqual([
-        'Write off 10 units of product 123? Stock goes from 5 to -5.',
-        'Stock will go negative and the product will show as out of stock in the store until it is restocked.',
-      ])
-
-      await botao(pagina, 'Cancel').trigger('click')
+      await pedir(pagina, '20')
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Insufficient stock: 15 units available.')
       expect(darSaida).not.toHaveBeenCalled()
-      expect(painel(pagina).find('input').element.value).toBe('10')
-    })
-
-    it('usa o saldo devolvido pela API quando ele difere da previsão', async () => {
-      darSaida.mockResolvedValue({ codigo: 123, estoque: -8 })
-      const pagina = await abrirBaixa()
-      await pedir(pagina, '10')
-      await botao(pagina, 'Confirmar baixa').trigger('click')
-      await flushPromises()
-
-      expect(pagina.find('[role="status"]').text()).toContain('foi de 2 para -8 unidades.')
-      expect(pagina.find('dl .saldo-negativo').text()).toBe('-8 unidades')
     })
 
     it('prevê saldo zero com apenas o aviso de confirmação', async () => {
@@ -183,17 +182,17 @@ describe('página Gerenciar estoque', () => {
       expect(painel(pagina).text()).toContain('O estoque vai de 15 para 0.')
     })
 
-    it('mostra o erro de limite sem reconsultar nem alterar o saldo', async () => {
-      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: -2147483648 })
-      darSaida.mockRejectedValue({ status: 400, codigoErro: 'produto.estoque.limite.excedido' })
+    it('409 da API mostra a frase do servidor e reconsulta o estoque', async () => {
+      darSaida.mockRejectedValue({ status: 409, title: 't', detail: 'd', erro: 'Estoque insuficiente para o produto 123' })
       const pagina = await abrirBaixa()
-      await pedir(pagina, '1')
+      consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 7 })
+      await pedir(pagina, '10')
       await botao(pagina, 'Confirmar baixa').trigger('click')
       await flushPromises()
 
-      expect(consultarEstoque).toHaveBeenCalledTimes(1)
-      expect(painel(pagina).find('p[role="alert"]').text()).toBe('A baixa deixaria o estoque abaixo do limite permitido.')
-      expect(pagina.find('dl').text()).toContain('-2147483648 unidades')
+      expect(consultarEstoque).toHaveBeenCalledTimes(2)
+      expect(painel(pagina).find('p[role="alert"]').text()).toBe('Estoque insuficiente para o produto 123')
+      expect(pagina.find('dl').text()).toContain('7 unidades')
     })
 
     it('sucesso mostra de 15 para 5, atualiza o resumo e limpa o formulário', async () => {
