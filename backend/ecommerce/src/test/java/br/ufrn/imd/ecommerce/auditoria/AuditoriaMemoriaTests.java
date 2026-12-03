@@ -10,6 +10,7 @@ import br.ufrn.imd.ecommerce.auditoria.registro.MovimentosEmMemoria;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
@@ -89,19 +90,28 @@ class AuditoriaMemoriaTests {
     }
 
     @Test
-    void registraSaldoNegativoDaSaida(Scenario scenario) {
+    void saidaRecusadaPorFaltaDeEstoqueNaoRegistraMovimento(Scenario scenario) {
         produtos.cadastrar(new CadastrarProdutoRequest(322, BigDecimal.ONE));
+        produtos.entrada(322, new MovimentoEstoqueRequest(3));
 
-        scenario.stimulate(tx -> produtos.saida(322, new MovimentoEstoqueRequest(5)))
+        assertThatThrownBy(() -> produtos.saida(322, new MovimentoEstoqueRequest(5)))
+                .isInstanceOf(EstoqueInsuficienteException.class);
+        produtos.saida(322, new MovimentoEstoqueRequest(3));
+
+        scenario.stimulate(tx -> produtos.consultar(322))
                 .andWaitForStateChange(
                         movimentos::consultar,
                         registros ->
-                                registros.stream().anyMatch(registro -> registro.codigo() == 322))
+                                registros.stream()
+                                                .filter(registro -> registro.codigo() == 322)
+                                                .count()
+                                        == 2)
                 .andVerify(registros ->
                         assertThat(registros)
                                 .filteredOn(registro -> registro.codigo() == 322)
                                 .extracting(
                                         MovimentoEstoque::tipo, MovimentoEstoque::estoqueResultante)
-                                .containsExactly(tuple(Tipo.SAIDA, -5)));
+                                .containsExactlyInAnyOrder(
+                                        tuple(Tipo.ENTRADA, 3), tuple(Tipo.SAIDA, 0)));
     }
 }

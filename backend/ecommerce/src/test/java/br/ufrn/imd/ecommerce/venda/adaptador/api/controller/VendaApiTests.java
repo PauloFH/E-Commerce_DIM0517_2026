@@ -81,10 +81,14 @@ class VendaApiTests {
     void codigoRepetidoNaoDeixaEstoqueNegativo() throws Exception {
         int a = cadastrar("10", 5);
         vender(corpo(a, 3, a, 3))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.insuficiente"))
-                .andExpect(jsonPath("$.argumentos[0]").value(5))
-                .andExpect(jsonPath("$.argumentos[1]").value(a));
+                .andExpect(status().isConflict())
+                .andExpect(
+                        content()
+                                .json(
+                                        "{\"erro\":\"Estoque insuficiente para o produto "
+                                                + a
+                                                + "\"}",
+                                        true));
         assertThat(estoque(a)).isEqualTo(5);
     }
 
@@ -175,26 +179,21 @@ class VendaApiTests {
     }
 
     @Test
-    void quantidadeMaiorQueOEstoqueRetorna400SemAlterarOsDemais() throws Exception {
+    void quantidadeMaiorQueOEstoqueRetorna409ComCorpoExatoSemAlterarOsDemais() throws Exception {
         int a = cadastrar("10", 10);
         int b = cadastrar("10", 5);
+        var esperado = "{\"erro\":\"Estoque insuficiente para o produto " + b + "\"}";
         vender(corpo(a, 3, b, 6))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.insuficiente"))
-                .andExpect(jsonPath("$.argumentos[0]").value(5))
-                .andExpect(jsonPath("$.detail").value("Estoque insuficiente. Disponível: 5."))
-                .andExpect(jsonPath("$.argumentos[1]").value(b))
-                .andExpect(jsonPath("$.instance").value("/loja/venda"));
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(esperado, true));
         mvc.perform(
                         post("/loja/venda")
                                 .header("Accept-Language", "en")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(corpo(a, 3, b, 6)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Bad Request"))
-                .andExpect(jsonPath("$.detail").value("Insufficient stock. Available: 5."))
-                .andExpect(jsonPath("$.codigoErro").value("produto.estoque.insuficiente"));
+                .andExpect(status().isConflict())
+                .andExpect(content().json(esperado, true));
         assertThat(estoque(a)).isEqualTo(10);
         assertThat(estoque(b)).isEqualTo(5);
     }
@@ -241,7 +240,7 @@ class VendaApiTests {
 
                     if (status == 201) {
                         criadas.incrementAndGet();
-                    } else if (status == 400) {
+                    } else if (status == 409) {
                         recusadas.incrementAndGet();
                     }
                 }

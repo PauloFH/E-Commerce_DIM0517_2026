@@ -205,13 +205,13 @@ public interface ProdutoApi {
      *
      * @param codigo identificador inteiro positivo
      * @param request quantidade inteira positiva obrigatória
-     * @return 200 com código e novo estoque; 400 se inválido ou exceder o limite inteiro; 404 se
-     *     ausente
+     * @return 200 com código e novo estoque; 400 se inválido; 404 se ausente; 409 se a quantidade
+     *     passar do estoque
      */
     @Operation(
             summary = "Retirar estoque",
             description =
-                    "Quantidade inteira positiva obrigatória. Operação não idempotente: cada chamada subtrai novamente. O saldo resultante pode ser negativo.")
+                    "Quantidade inteira positiva obrigatória. Operação não idempotente: cada chamada subtrai novamente. A saída nunca deixa o estoque negativo: retirar exatamente o estoque zera, e retirar mais responde 409 sem alterar nada.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -225,10 +225,10 @@ public interface ProdutoApi {
                     @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = EstoqueDto.class),
-                            examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":-5}")))
+                            examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":5}")))
     @ApiResponse(
             responseCode = "400",
-            description = "Saída inválida ou limite de estoque excedido",
+            description = "Saída inválida",
             content =
                     @Content(
                             mediaType = "application/problem+json",
@@ -240,6 +240,17 @@ public interface ProdutoApi {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(implementation = Problema.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Estoque insuficiente; nada foi alterado. A frase é sempre em português.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(type = "object"),
+                            examples =
+                                    @ExampleObject(
+                                            value =
+                                                    "{\"erro\":\"Estoque insuficiente para o produto 123\"}")))
     @PutMapping(
             value = "/{codigo}/saida",
             consumes = "application/json",

@@ -30,6 +30,13 @@ describe('normalizarErro', () => {
     ])
   })
 
+  it('preserva a frase do corpo {"erro"} do 409 de estoque insuficiente', () => {
+    const erro = { response: {}, status: 409, data: { erro: 'Estoque insuficiente para o produto 456' } }
+    expect(normalizarErro(erro, 'rede', 'generico')).toEqual({
+      status: 409, title: 'generico', detail: 'generico', erro: 'Estoque insuficiente para o produto 456',
+    })
+  })
+
   it('ignora argumentos que não são lista', () => {
     expect(normalizarErro({ response: {}, status: 409, data: { argumentos: 'x' } }, 'rede', 'generico').argumentos).toBeUndefined()
   })
