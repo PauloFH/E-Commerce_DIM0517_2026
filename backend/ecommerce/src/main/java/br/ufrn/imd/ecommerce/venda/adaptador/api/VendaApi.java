@@ -24,8 +24,8 @@ public interface VendaApi {
      * Registra uma venda: baixa o estoque de cada produto e calcula o total.
      *
      * @param request um ou mais itens, cada um com código e quantidade positivos
-     * @return 201 com total e itens vendidos; 400 se inválida ou sem estoque; 404 se algum produto
-     *     não existir
+     * @return 201 com total e itens vendidos; 400 se inválida; 404 se algum produto não existir;
+     *     409 se algum item estiver sem estoque
      */
     @Operation(
             summary = "Registrar venda",
@@ -50,15 +50,11 @@ public interface VendaApi {
                                                     "{\"total\":189.70,\"itens\":[{\"codigo\":123,\"quantidade\":2,\"subtotal\":119.80,\"estoque\":13},{\"codigo\":456,\"quantidade\":1,\"subtotal\":69.90,\"estoque\":7}]}")))
     @ApiResponse(
             responseCode = "400",
-            description = "Lista de itens ausente ou vazia, item inválido ou estoque insuficiente",
+            description = "Lista de itens ausente ou vazia, ou item inválido",
             content =
                     @Content(
                             mediaType = "application/problem+json",
-                            schema = @Schema(implementation = Problema.class),
-                            examples =
-                                    @ExampleObject(
-                                            value =
-                                                    "{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"detail\":\"produto.estoque.insuficiente\",\"instance\":\"/loja/venda\",\"argumentos\":[3,123]}")))
+                            schema = @Schema(implementation = Problema.class)))
     @ApiResponse(
             responseCode = "404",
             description = "Produto não encontrado",
@@ -70,6 +66,18 @@ public interface VendaApi {
                                     @ExampleObject(
                                             value =
                                                     "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"produto.nao.encontrado\",\"instance\":\"/loja/venda\",\"argumentos\":[999]}")))
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "Estoque insuficiente: informa o primeiro item sem estoque, na ordem recebida; nenhum estoque muda. A frase é sempre em português.",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(type = "object"),
+                            examples =
+                                    @ExampleObject(
+                                            value =
+                                                    "{\"erro\":\"Estoque insuficiente para o produto 123\"}")))
     @PostMapping(consumes = "application/json", produces = "application/json")
     ResponseEntity<VendaResponse> vender(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
