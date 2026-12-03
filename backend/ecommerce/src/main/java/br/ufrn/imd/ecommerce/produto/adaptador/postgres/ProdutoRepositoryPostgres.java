@@ -3,6 +3,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.postgres;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
@@ -36,7 +37,8 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
 
     @Override
     public Optional<Produto> buscar(Integer codigo) {
-        return jdbc.sql("SELECT codigo, preco, estoque FROM produto WHERE codigo = ?")
+        return jdbc.sql(
+                        "SELECT codigo, preco, estoque, tipo, pontuacao FROM produto WHERE codigo = ?")
                 .param(codigo)
                 .query(this::mapear)
                 .optional();
@@ -46,9 +48,14 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
     @Override
     public boolean inserir(Produto produto) {
         return jdbc.sql(
-                                "INSERT INTO produto (codigo, preco, estoque) VALUES (?, ?, ?)"
-                                        + " ON CONFLICT (codigo) DO NOTHING")
-                        .params(produto.getCodigo(), produto.getPreco(), produto.getEstoque())
+                                "INSERT INTO produto (codigo, preco, estoque, tipo, pontuacao)"
+                                        + " VALUES (?, ?, ?, ?, ?) ON CONFLICT (codigo) DO NOTHING")
+                        .params(
+                                produto.getCodigo(),
+                                produto.getPreco(),
+                                produto.getEstoque(),
+                                produto.getTipo().name(),
+                                produto.getPontuacao())
                         .update()
                 > 0;
     }
@@ -119,7 +126,8 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
         Integer[] codigos = quantidades.keySet().toArray(Integer[]::new);
         Map<Integer, Produto> travados = new LinkedHashMap<>();
         jdbc.sql(
-                        "SELECT codigo, preco, estoque FROM produto WHERE codigo = ANY(?)"
+                        "SELECT codigo, preco, estoque, tipo, pontuacao FROM produto"
+                                + " WHERE codigo = ANY(?)"
                                 + " ORDER BY codigo FOR UPDATE")
                 .param(codigos)
                 .query(this::mapear)
@@ -160,15 +168,26 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
                             .params(item.getValue(), item.getKey())
                             .query(Integer.class)
                             .single();
+            Produto atual = atuais.get(item.getKey());
             baixados.put(
                     item.getKey(),
-                    new Produto(item.getKey(), atuais.get(item.getKey()).getPreco(), estoque));
+                    new Produto(
+                            item.getKey(),
+                            atual.getPreco(),
+                            estoque,
+                            atual.getTipo(),
+                            atual.getPontuacao()));
         }
 
         return new ResultadoBaixa.Baixado(Collections.unmodifiableMap(baixados));
     }
 
     private Produto mapear(ResultSet rs, int linha) throws SQLException {
-        return new Produto(rs.getInt("codigo"), rs.getBigDecimal("preco"), rs.getInt("estoque"));
+        return new Produto(
+                rs.getInt("codigo"),
+                rs.getBigDecimal("preco"),
+                rs.getInt("estoque"),
+                TipoProduto.valueOf(rs.getString("tipo")),
+                rs.getObject("pontuacao", Integer.class));
     }
 }

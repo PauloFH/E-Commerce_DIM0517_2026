@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -46,6 +47,26 @@ public abstract class ProdutoRepositoryContrato {
         assertThat(anterior.getEstoque()).isEqualTo(100);
         assertThat(repository.buscar(1).orElseThrow().getPreco())
                 .isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void guardaTipoEPontuacaoEOsPreservaNasMovimentacoes() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 50, TipoProduto.DESTAQUE, 10));
+        assertThat(repository.buscar(1).orElseThrow().getTipo()).isEqualTo(TipoProduto.NORMAL);
+        assertThat(repository.buscar(1).orElseThrow().getPontuacao()).isNull();
+        assertThat(repository.buscar(4).orElseThrow().getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
+
+        repository.somarEstoque(4, 5);
+        repository.subtrairEstoque(4, 5);
+        var baixado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(4, 10));
+
+        assertThat(baixado.produtos().get(4).getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(baixado.produtos().get(4).getPontuacao()).isEqualTo(10);
+        var depois = repository.buscar(4).orElseThrow();
+        assertThat(depois.getEstoque()).isEqualTo(40);
+        assertThat(depois.getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(depois.getPontuacao()).isEqualTo(10);
     }
 
     @Test

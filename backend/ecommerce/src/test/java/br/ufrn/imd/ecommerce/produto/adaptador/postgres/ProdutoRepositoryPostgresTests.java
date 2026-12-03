@@ -14,7 +14,7 @@ class ProdutoRepositoryPostgresTests extends ProdutoRepositoryContrato {
     }
 
     @Test
-    void tabelaTemSomenteCodigoPrecoEEstoque() {
+    void tabelaTemSomenteCodigoPrecoEstoqueTipoEPontuacao() {
         var colunas =
                 JdbcClient.create(BancoDeTeste.limpo())
                         .sql(
@@ -23,6 +23,7 @@ class ProdutoRepositoryPostgresTests extends ProdutoRepositoryContrato {
                         .query(String.class)
                         .list();
 
-        assertThat(colunas).containsExactlyInAnyOrder("codigo", "preco", "estoque");
+        assertThat(colunas)
+                .containsExactlyInAnyOrder("codigo", "preco", "estoque", "tipo", "pontuacao");
     }
 }

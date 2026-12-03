@@ -40,7 +40,7 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
 
         if (produto != null) {
             int estoque = Math.addExact(produto.getEstoque(), quantidade);
-            produtos.put(codigo, new Produto(codigo, produto.getPreco(), estoque));
+            produtos.put(codigo, comEstoque(produto, estoque));
             resultado = Optional.of(estoque);
         }
 
@@ -55,7 +55,7 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
 
         if (produto != null) {
             int estoque = Math.subtractExact(produto.getEstoque(), quantidade);
-            produtos.put(codigo, new Produto(codigo, produto.getPreco(), estoque));
+            produtos.put(codigo, comEstoque(produto, estoque));
             resultado = Optional.of(estoque);
         }
 
@@ -92,15 +92,20 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
 
         for (var item : quantidades.entrySet()) {
             Produto produto = produtos.get(item.getKey());
-            Produto atualizado =
-                    new Produto(
-                            produto.getCodigo(),
-                            produto.getPreco(),
-                            produto.getEstoque() - item.getValue());
+            Produto atualizado = comEstoque(produto, produto.getEstoque() - item.getValue());
             produtos.put(item.getKey(), atualizado);
             baixados.put(item.getKey(), atualizado);
         }
 
         return new ResultadoBaixa.Baixado(Collections.unmodifiableMap(baixados));
+    }
+
+    private static Produto comEstoque(Produto produto, int estoque) {
+        return new Produto(
+                produto.getCodigo(),
+                produto.getPreco(),
+                estoque,
+                produto.getTipo(),
+                produto.getPontuacao());
     }
 }

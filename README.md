@@ -110,11 +110,11 @@ Os DTOs HTTP são convertidos em entradas da aplicação pelo MapStruct; não s�
 
 ## Contrato HTTP
 
-Código e preço devem ser positivos e a quantidade de entrada e de saída positiva. O cadastro recebe somente código e preço e sempre cria o produto com estoque zero. Todos os campos de cada requisição são obrigatórios. Valores monetários são expressos em reais; estoque e quantidade em unidades inteiras. Campos inteiros JSON não aceitam decimais, strings ou booleanos, mesmo strings numéricas como `"10"`; o `preco` também não aceita strings nem booleanos, como `"59.90"`.
+Código e preço devem ser positivos e a quantidade de entrada e de saída positiva. O cadastro recebe código, preço e, opcionalmente, `tipo` (`NORMAL`, o padrão, ou `DESTAQUE`) e sempre cria o produto com estoque zero; um `tipo` desconhecido responde 400. O produto `DESTAQUE` nasce com `pontuacao` 10 e o `NORMAL` com `pontuacao` nula. Fora o `tipo`, todos os campos de cada requisição são obrigatórios. Valores monetários são expressos em reais; estoque e quantidade em unidades inteiras. Campos inteiros JSON não aceitam decimais, strings ou booleanos, mesmo strings numéricas como `"10"`; o `preco` também não aceita strings nem booleanos, como `"59.90"`.
 
 | Operação | Entrada | Sucesso | Erros |
 |---|---|---|---|
-| `POST /loja/produto` | `codigo`, `preco` | 201 com `codigo`, `preco`, `estoque: 0` | 400, 409 |
+| `POST /loja/produto` | `codigo`, `preco`, `tipo` (opcional) | 201 com `codigo`, `preco`, `estoque: 0`, `tipo`, `pontuacao` | 400, 409 |
 | `GET /loja/produto/{codigo}/estoque` | Código na rota | 200 somente com `codigo`, `estoque` | 400, 404 |
 | `PUT /loja/produto/{codigo}/entrada` | `quantidade` | 200 com `codigo`, `estoque` atualizado | 400, 404 |
 | `PUT /loja/produto/{codigo}/saida` | `quantidade` | 200 com `codigo`, `estoque` atualizado | 400, 404 |

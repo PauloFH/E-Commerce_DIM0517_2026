@@ -12,6 +12,7 @@ import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoJaExisteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import br.ufrn.imd.ecommerce.produto.estoque.BaixaDeEstoque;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import jakarta.validation.ConstraintViolationException;
@@ -93,9 +94,10 @@ public final class ProdutoService implements BaixaDeEstoque {
     }
 
     /**
-     * Cadastra um produto com estoque zero, sem substituir códigos existentes.
+     * Cadastra um produto com estoque zero, sem substituir códigos existentes. O tipo ausente vira
+     * NORMAL e o destaque começa com 10 pontos.
      *
-     * @param dados código e preço do produto
+     * @param dados código, preço e tipo opcional do produto
      * @return produto cadastrado com estoque zero
      * @throws ConstraintViolationException se algum campo for inválido
      * @throws DadosInvalidosException se a entrada for nula
@@ -103,7 +105,9 @@ public final class ProdutoService implements BaixaDeEstoque {
      */
     public Produto cadastrar(CadastrarProdutoDto dados) {
         validar(dados);
-        Produto produto = new Produto(dados.codigo(), dados.preco(), 0);
+        TipoProduto tipo = dados.tipo() == null ? TipoProduto.NORMAL : dados.tipo();
+        Produto produto =
+                new Produto(dados.codigo(), dados.preco(), 0, tipo, tipo.getPontuacaoInicial());
 
         if (!repository.inserir(produto)) {
             throw new ProdutoJaExisteException("produto.ja.existe", dados.codigo());

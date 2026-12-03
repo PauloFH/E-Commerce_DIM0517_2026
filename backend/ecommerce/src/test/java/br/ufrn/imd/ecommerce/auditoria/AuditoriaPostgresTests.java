@@ -41,8 +41,8 @@ class AuditoriaPostgresTests {
                 var vendas = aplicacao.getBean(VendaApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
 
-                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE));
-                produtos.cadastrar(new CadastrarProdutoRequest(2, BigDecimal.ONE));
+                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE, null));
+                produtos.cadastrar(new CadastrarProdutoRequest(2, BigDecimal.ONE, null));
                 produtos.entrada(1, new MovimentoEstoqueRequest(10));
                 produtos.entrada(2, new MovimentoEstoqueRequest(7));
                 produtos.saida(1, new MovimentoEstoqueRequest(2));
@@ -200,7 +200,8 @@ class AuditoriaPostgresTests {
             try (var aplicacao = iniciar(banco, "--spring.flyway.target=3")) {
                 var produtos = aplicacao.getBean(ProdutoApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
-                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE));
+                // direto no SQL: neste schema (V3) o adaptador ainda não tem tipo e pontuacao
+                jdbc.sql("INSERT INTO produto (codigo, preco, estoque) VALUES (1, 1, 0)").update();
                 produtos.entrada(1, new MovimentoEstoqueRequest(5));
                 await().untilAsserted(() ->
                         assertThat(movimentos(jdbc)).containsExactly("ENTRADA:1:5:5"));

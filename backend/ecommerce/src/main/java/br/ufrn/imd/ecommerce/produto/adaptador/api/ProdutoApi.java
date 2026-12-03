@@ -28,14 +28,14 @@ public interface ProdutoApi {
     /**
      * Cadastra com estoque zero, sem sobrescrever códigos existentes.
      *
-     * @param request código positivo e preço positivo em reais, ambos obrigatórios
-     * @return 201 com código, preço e estoque zero do produto criado; 400 se inválido ou 409 se
-     *     duplicado
+     * @param request código positivo e preço positivo em reais, ambos obrigatórios, e tipo opcional
+     * @return 201 com código, preço, estoque zero, tipo e pontuação do produto criado; 400 se
+     *     inválido ou 409 se duplicado
      */
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação) ou DESTAQUE (começa com 10 pontos). O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -52,7 +52,7 @@ public interface ProdutoApi {
                             examples =
                                     @ExampleObject(
                                             value =
-                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":0}")))
+                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":0,\"tipo\":\"DESTAQUE\",\"pontuacao\":10}")))
     @ApiResponse(
             responseCode = "400",
             description = "Entrada inválida",
@@ -84,7 +84,7 @@ public interface ProdutoApi {
                                             examples =
                                                     @ExampleObject(
                                                             value =
-                                                                    "{\"codigo\":123,\"preco\":59.90}")))
+                                                                    "{\"codigo\":123,\"preco\":59.90,\"tipo\":\"DESTAQUE\"}")))
                     @RequestBody
                     CadastrarProdutoRequest request);
 

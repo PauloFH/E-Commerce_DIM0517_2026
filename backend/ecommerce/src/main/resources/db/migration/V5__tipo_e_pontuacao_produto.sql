@@ -1,0 +1,3 @@
+ALTER TABLE produto
+    ADD COLUMN tipo      TEXT    NOT NULL DEFAULT 'NORMAL' CHECK (tipo IN ('NORMAL', 'DESTAQUE')),
+    ADD COLUMN pontuacao INTEGER;

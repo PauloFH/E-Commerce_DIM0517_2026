@@ -11,7 +11,8 @@ import tools.jackson.databind.type.LogicalType;
 @Configuration(proxyBeanMethods = false)
 public class JacksonConfig {
     /**
-     * Impede arredondamento de decimais em inteiros e conversão de texto ou booleanos em números.
+     * Impede arredondamento de decimais em inteiros, conversão de texto ou booleanos em números e
+     * uso de número ou texto vazio no lugar de um valor de enum.
      *
      * @return customização do JsonMapper fornecido pelo Boot
      */
@@ -44,6 +45,18 @@ public class JacksonConfig {
                                                         CoercionAction.Fail)
                                                 .setCoercion(
                                                         CoercionInputShape.Boolean,
+                                                        CoercionAction.Fail))
+                        .withCoercionConfig(
+                                LogicalType.Enum,
+                                config ->
+                                        config.setCoercion(
+                                                        CoercionInputShape.Integer,
+                                                        CoercionAction.Fail)
+                                                .setCoercion(
+                                                        CoercionInputShape.Float,
+                                                        CoercionAction.Fail)
+                                                .setCoercion(
+                                                        CoercionInputShape.EmptyString,
                                                         CoercionAction.Fail));
     }
 }

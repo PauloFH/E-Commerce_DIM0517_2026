@@ -1,5 +1,6 @@
 package br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta;
 
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
 
 /**
@@ -8,5 +9,8 @@ import java.math.BigDecimal;
  * @param codigo identificador
  * @param preco preço em reais
  * @param estoque unidades disponíveis
+ * @param tipo NORMAL ou DESTAQUE
+ * @param pontuacao pontos de popularidade; nulo para NORMAL
  */
-public record ProdutoDto(Integer codigo, BigDecimal preco, Integer estoque) {}
+public record ProdutoDto(
+        Integer codigo, BigDecimal preco, Integer estoque, TipoProduto tipo, Integer pontuacao) {}
