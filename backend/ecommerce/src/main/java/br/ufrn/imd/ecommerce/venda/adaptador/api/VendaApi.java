@@ -30,7 +30,7 @@ public interface VendaApi {
     @Operation(
             summary = "Registrar venda",
             description =
-                    "Recebe um ou mais itens com código e quantidade positivos, baixa o estoque de cada produto e calcula o total. A venda é atômica: se algum item for inválido, inexistente ou sem estoque, nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta. Na mesma operação, cada produto DESTAQUE vendido ganha quantidade / 10 pontos de popularidade (divisão inteira, depois de somar as repetições do código); venda recusada não pontua e produto NORMAL não tem pontuação. A resposta da venda não traz a pontuação. Operação não idempotente: cada chamada bem-sucedida baixa o estoque novamente.")
+                    "Recebe um ou mais itens com código e quantidade positivos, baixa o estoque de cada produto e calcula o total. A venda é atômica: se algum item for inválido, inexistente ou sem estoque, nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta. Na mesma operação, cada produto DESTAQUE vendido ganha quantidade / 10 pontos de popularidade (divisão inteira, depois de somar as repetições do código); venda recusada não pontua e produto NORMAL não tem pontuação. Cada item da resposta traz a pontuacao resultante, nula para NORMAL. Operação não idempotente: cada chamada bem-sucedida baixa o estoque novamente.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -47,7 +47,7 @@ public interface VendaApi {
                             examples =
                                     @ExampleObject(
                                             value =
-                                                    "{\"total\":189.70,\"itens\":[{\"codigo\":123,\"quantidade\":2,\"subtotal\":119.80,\"estoque\":13},{\"codigo\":456,\"quantidade\":1,\"subtotal\":69.90,\"estoque\":7}]}")))
+                                                    "{\"total\":189.70,\"itens\":[{\"codigo\":123,\"quantidade\":2,\"subtotal\":119.80,\"estoque\":13,\"pontuacao\":null},{\"codigo\":456,\"quantidade\":1,\"subtotal\":69.90,\"estoque\":7,\"pontuacao\":null}]}")))
     @ApiResponse(
             responseCode = "400",
             description = "Lista de itens ausente ou vazia, item inválido ou estoque insuficiente",

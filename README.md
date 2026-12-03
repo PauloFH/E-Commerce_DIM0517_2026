@@ -118,7 +118,7 @@ Código e preço devem ser positivos e a quantidade de entrada e de saída posit
 | `GET /loja/produto/{codigo}/estoque` | Código na rota | 200 somente com `codigo`, `estoque` | 400, 404 |
 | `PUT /loja/produto/{codigo}/entrada` | `quantidade` | 200 com `codigo`, `estoque` atualizado | 400, 404 |
 | `PUT /loja/produto/{codigo}/saida` | `quantidade` | 200 com `codigo`, `estoque` atualizado | 400, 404 |
-| `POST /loja/venda` | `itens`: lista de `codigo`, `quantidade` | 201 com `total` e `itens` (`codigo`, `quantidade`, `subtotal`, `estoque`) | 400, 404 |
+| `POST /loja/venda` | `itens`: lista de `codigo`, `quantidade` | 201 com `total` e `itens` (`codigo`, `quantidade`, `subtotal`, `estoque`, `pontuacao`) | 400, 404 |
 
 ```bash
 curl -i http://localhost:8080/loja/produto \
@@ -145,10 +145,10 @@ curl -i http://localhost:8080/loja/venda \
 Com os produtos 123 (R$ 59,90, estoque 15) e 456 (R$ 69,90, estoque 8), a venda acima responde 201, sem `Location`:
 
 ```json
-{"total":189.70,"itens":[{"codigo":123,"quantidade":2,"subtotal":119.80,"estoque":13},{"codigo":456,"quantidade":1,"subtotal":69.90,"estoque":7}]}
+{"total":189.70,"itens":[{"codigo":123,"quantidade":2,"subtotal":119.80,"estoque":13,"pontuacao":null},{"codigo":456,"quantidade":1,"subtotal":69.90,"estoque":7,"pontuacao":null}]}
 ```
 
-A venda baixa o estoque de cada item e calcula `subtotal = preço × quantidade` e `total = Σ subtotal`, em reais com duas casas (arredondamento `HALF_EVEN`). Na mesma operação atômica da baixa, cada produto `DESTAQUE` vendido ganha `quantidade / 10` pontos (divisão inteira: 54 unidades dão 5 pontos e 9 não dão nenhum; as repetições do mesmo código são somadas antes da conta); a venda recusada não pontua e o produto `NORMAL` segue sem pontuação. A resposta da venda não traz a pontuação. Ela é atômica: se qualquer item for inválido (lista ausente ou vazia, campo ausente, `"abc"`, `2.5`, quantidade ou código menor ou igual a zero), a quantidade passar do estoque (400, `produto.estoque.insuficiente`, com `argumentos` `[disponível, código]`) ou o produto não existir (404), nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta, na ordem da primeira aparição. Erros de validação trazem `erros[].campo` com a linha, como `itens[1].quantidade`. A venda não é idempotente: repetir a chamada baixa o estoque novamente. O módulo `venda` usa somente `BaixaDeEstoque`, contrato público de `produto.estoque`; `ProdutoService` implementa essa interface e a baixa de todos os itens ocorre em uma única chamada ao repositório.
+A venda baixa o estoque de cada item e calcula `subtotal = preço × quantidade` e `total = Σ subtotal`, em reais com duas casas (arredondamento `HALF_EVEN`). Na mesma operação atômica da baixa, cada produto `DESTAQUE` vendido ganha `quantidade / 10` pontos (divisão inteira: 54 unidades dão 5 pontos e 9 não dão nenhum; as repetições do mesmo código são somadas antes da conta); a venda recusada não pontua e o produto `NORMAL` segue sem pontuação. Cada item da resposta traz a `pontuacao` resultante do produto, nula para `NORMAL`. A venda é atômica: se qualquer item for inválido (lista ausente ou vazia, campo ausente, `"abc"`, `2.5`, quantidade ou código menor ou igual a zero), a quantidade passar do estoque (400, `produto.estoque.insuficiente`, com `argumentos` `[disponível, código]`) ou o produto não existir (404), nenhum estoque muda. Itens com o mesmo código têm as quantidades somadas e aparecem uma única vez na resposta, na ordem da primeira aparição. Erros de validação trazem `erros[].campo` com a linha, como `itens[1].quantidade`. A venda não é idempotente: repetir a chamada baixa o estoque novamente. O módulo `venda` usa somente `BaixaDeEstoque`, contrato público de `produto.estoque`; `ProdutoService` implementa essa interface e a baixa de todos os itens ocorre em uma única chamada ao repositório.
 
 Reposição e saída não são idempotentes. Cada chamada soma ou subtrai novamente. Uma saída pode deixar estoque negativo. Retirar 10 unidades de um estoque de 5, por exemplo, retorna 200 com `{"codigo":123,"estoque":-5}`. A reposição soma ao saldo registrado. Saldos fora do intervalo de `-2147483648` a `2147483647` retornam 400 (`produto.estoque.limite.excedido`) sem alteração. Código duplicado retorna 409 sem sobrescrever; código ausente retorna 404.
 

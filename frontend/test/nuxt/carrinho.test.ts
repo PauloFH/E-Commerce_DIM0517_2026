@@ -10,8 +10,8 @@ mockNuxtImport('navigateTo', () => navegar)
 const venda = {
   total: 189.7,
   itens: [
-    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13 },
-    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 7 },
+    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13, pontuacao: null },
+    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 7, pontuacao: null },
   ],
 }
 
@@ -113,14 +113,14 @@ describe('página do carrinho', () => {
     expect(navegar).toHaveBeenCalledWith('/pedido/confirmado')
   })
 
-  it('depois da venda soma os pontos ao Destaque conhecido e deixa o Normal sem pontuação', async () => {
+  it('depois da venda registra a pontuação devolvida pela API e não guarda o null do Normal', async () => {
     useProdutosConhecidos().registrar({ codigo: 123, tipo: 'DESTAQUE', pontuacao: 10 })
     useProdutosConhecidos().registrar({ codigo: 456, preco: 69.9, tipo: 'NORMAL', pontuacao: null })
     registrarVenda.mockResolvedValue({
       total: 1000,
       itens: [
-        { codigo: 123, quantidade: 54, subtotal: 900, estoque: 3 },
-        { codigo: 456, quantidade: 54, subtotal: 100, estoque: 7 },
+        { codigo: 123, quantidade: 54, subtotal: 900, estoque: 3, pontuacao: 15 },
+        { codigo: 456, quantidade: 54, subtotal: 100, estoque: 7, pontuacao: null },
       ],
     })
     const pagina = await abrir()

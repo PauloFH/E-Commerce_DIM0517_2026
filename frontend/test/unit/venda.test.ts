@@ -44,7 +44,7 @@ describe('classificarErroVenda', () => {
 })
 
 describe('lerPedidoDoStorage', () => {
-  const venda = { total: 189.7, itens: [{ codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13 }] }
+  const venda = { total: 189.7, itens: [{ codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13, pontuacao: null }] }
 
   it('lê um pedido válido', () => {
     expect(lerPedidoDoStorage(JSON.stringify(venda))).toEqual(venda)

@@ -104,8 +104,8 @@ class VendaServiceTests {
                 quantidades -> {
                     chamadas.add(quantidades);
                     return Map.of(
-                            1, new ItemBaixado(new BigDecimal("2.50"), 10),
-                            2, new ItemBaixado(new BigDecimal("1.00"), 20));
+                            1, new ItemBaixado(new BigDecimal("2.50"), 10, null),
+                            2, new ItemBaixado(new BigDecimal("1.00"), 20, null));
                 };
         var resultado =
                 new VendaService(baixa, factory.getValidator())
@@ -118,8 +118,8 @@ class VendaServiceTests {
         assertThat(chamadas.get(0)).containsExactly(entry(2, 4), entry(1, 2));
         assertThat(resultado.itens())
                 .containsExactly(
-                        new ItemVendido(2, 4, new BigDecimal("4.00"), 20),
-                        new ItemVendido(1, 2, new BigDecimal("5.00"), 10));
+                        new ItemVendido(2, 4, new BigDecimal("4.00"), 20, null),
+                        new ItemVendido(1, 2, new BigDecimal("5.00"), 10, null));
         assertThat(resultado.total()).isEqualTo(new BigDecimal("9.00"));
     }
 
@@ -135,7 +135,7 @@ class VendaServiceTests {
         assertThat(estoque(1)).isEqualTo(4);
         var resultado = service.vender(List.of(new ItemVenda(1, 2), new ItemVenda(1, 2)));
         assertThat(resultado.itens())
-                .containsExactly(new ItemVendido(1, 4, new BigDecimal("4.00"), 0));
+                .containsExactly(new ItemVendido(1, 4, new BigDecimal("4.00"), 0, null));
         assertThat(estoque(1)).isZero();
     }
 
@@ -208,9 +208,9 @@ class VendaServiceTests {
         BaixaDeEstoque baixa =
                 quantidades ->
                         Map.of(
-                                1, new ItemBaixado(new BigDecimal("0.125"), 0),
-                                2, new ItemBaixado(new BigDecimal("0.135"), 0),
-                                3, new ItemBaixado(new BigDecimal("2"), 0));
+                                1, new ItemBaixado(new BigDecimal("0.125"), 0, null),
+                                2, new ItemBaixado(new BigDecimal("0.135"), 0, null),
+                                3, new ItemBaixado(new BigDecimal("2"), 0, null));
         var resultado =
                 new VendaService(baixa, factory.getValidator())
                         .vender(

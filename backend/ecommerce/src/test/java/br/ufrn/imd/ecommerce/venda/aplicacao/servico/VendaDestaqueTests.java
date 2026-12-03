@@ -46,6 +46,18 @@ class VendaDestaqueTests {
     }
 
     @Test
+    @DisplayName("o item vendido traz a pontuação resultante do destaque e null do normal")
+    void itemVendidoTrazAPontuacaoResultante() {
+        cadastrarComEstoque(2, TipoProduto.DESTAQUE, 100);
+        cadastrarComEstoque(3, TipoProduto.NORMAL, 100);
+
+        var itens = vendas.vender(List.of(new ItemVenda(2, 54), new ItemVenda(3, 54))).itens();
+
+        assertThat(itens.get(0).pontuacao()).isEqualTo(15);
+        assertThat(itens.get(1).pontuacao()).isNull();
+    }
+
+    @Test
     @DisplayName("venda de 9 unidades não soma pontos")
     void vendaDeNoveNaoSomaPontos() {
         cadastrarComEstoque(2, TipoProduto.DESTAQUE, 100);

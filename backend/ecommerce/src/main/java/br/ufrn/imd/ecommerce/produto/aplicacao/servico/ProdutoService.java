@@ -204,7 +204,10 @@ public final class ProdutoService implements BaixaDeEstoque {
                         .forEach((codigo, produto) ->
                                 itens.put(
                                         codigo,
-                                        new ItemBaixado(produto.getPreco(), produto.getEstoque())));
+                                        new ItemBaixado(
+                                                produto.getPreco(),
+                                                produto.getEstoque(),
+                                                produto.getPontuacao())));
                 yield itens;
             }
             case ResultadoBaixa.ProdutoInexistente inexistente ->

@@ -64,7 +64,10 @@ class ProdutoDestaqueTests {
         service.entrada(new MovimentoEstoqueDto(2, 100));
         service.entrada(new MovimentoEstoqueDto(3, 100));
 
-        service.baixarItens(Map.of(2, 54, 3, 54));
+        var baixados = service.baixarItens(Map.of(2, 54, 3, 54));
+
+        assertThat(baixados.get(2).pontuacao()).isEqualTo(15);
+        assertThat(baixados.get(3).pontuacao()).isNull();
 
         assertThat(service.consultar(new BuscarProdutoDto(2)).getPontuacao()).isEqualTo(15);
         assertThat(service.consultar(new BuscarProdutoDto(3)).getPontuacao()).isNull();

@@ -141,8 +141,8 @@ class ProdutoServiceTests {
         cadastrarComEstoque(2, "69.90", 8);
         var itens = service.baixarItens(mapa(2, 1, 1, 2));
         assertThat(itens.keySet()).containsExactly(2, 1);
-        assertThat(itens.get(1)).isEqualTo(new ItemBaixado(new BigDecimal("59.90"), 13));
-        assertThat(itens.get(2)).isEqualTo(new ItemBaixado(new BigDecimal("69.90"), 7));
+        assertThat(itens.get(1)).isEqualTo(new ItemBaixado(new BigDecimal("59.90"), 13, null));
+        assertThat(itens.get(2)).isEqualTo(new ItemBaixado(new BigDecimal("69.90"), 7, null));
         assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(13);
         assertThat(service.consultar(new BuscarProdutoDto(2)).getEstoque()).isEqualTo(7);
     }

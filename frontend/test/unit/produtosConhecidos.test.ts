@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listar, lerProdutosDoStorage, pontosDaVenda, pontuacaoAposVenda, registrar } from '../../app/utils/produtosConhecidos'
+import { listar, lerProdutosDoStorage, registrar } from '../../app/utils/produtosConhecidos'
 
 describe('produtosConhecidos', () => {
   it('mescla sem apagar campos conhecidos', () => {
@@ -49,20 +49,5 @@ describe('produtosConhecidos', () => {
       3: { codigo: 3, vistoEm: 10 },
       4: { codigo: 4, tipo: 'NORMAL', vistoEm: 10 },
     })
-  })
-
-  it('1 ponto a cada 10 unidades vendidas, em divisão inteira', () => {
-    expect([54, 9, 10, 12, 100].map(pontosDaVenda)).toEqual([5, 0, 1, 1, 10])
-  })
-
-  it('soma os pontos da venda só ao Destaque com pontuação conhecida', () => {
-    const destaque = { codigo: 1, tipo: 'DESTAQUE' as const, pontuacao: 10, vistoEm: 1 }
-    expect(pontuacaoAposVenda(destaque, 54)).toBe(15)
-    expect(pontuacaoAposVenda(destaque, 9)).toBe(10)
-    expect(pontuacaoAposVenda({ ...destaque, pontuacao: 2_147_483_647 }, 54)).toBe(2_147_483_647)
-    expect(pontuacaoAposVenda({ ...destaque, pontuacao: undefined }, 54)).toBeUndefined()
-    expect(pontuacaoAposVenda({ codigo: 2, tipo: 'NORMAL', vistoEm: 1 }, 54)).toBeUndefined()
-    expect(pontuacaoAposVenda({ codigo: 3, vistoEm: 1 }, 54)).toBeUndefined()
-    expect(pontuacaoAposVenda(undefined, 54)).toBeUndefined()
   })
 })

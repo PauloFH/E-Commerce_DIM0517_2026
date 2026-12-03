@@ -30,7 +30,7 @@ export interface ItemVenda {
 
 export interface Venda {
   total: number
-  itens: { codigo: number, quantidade: number, subtotal: number, estoque: number }[]
+  itens: { codigo: number, quantidade: number, subtotal: number, estoque: number, pontuacao: number | null }[]
 }
 
 // converte o erro do $fetch em ProblemDetail; sem resposta HTTP é erro de rede (status 0)
