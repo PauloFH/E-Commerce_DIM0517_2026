@@ -3,8 +3,8 @@ import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import Pagina from '~/pages/carrinho.vue'
 
-const { registrarVenda, navegar } = vi.hoisted(() => ({ registrarVenda: vi.fn(), navegar: vi.fn() }))
-mockNuxtImport('useLoja', () => () => ({ registrarVenda }))
+const { registrarVenda, consultarEstoque, navegar } = vi.hoisted(() => ({ registrarVenda: vi.fn(), consultarEstoque: vi.fn(), navegar: vi.fn() }))
+mockNuxtImport('useLoja', () => () => ({ registrarVenda, consultarEstoque }))
 mockNuxtImport('navigateTo', () => navegar)
 
 const venda = {
@@ -37,6 +37,8 @@ describe('página do carrinho', () => {
     useState('ultimo-pedido').value = undefined
     sessionStorage.clear()
     registrarVenda.mockReset()
+    consultarEstoque.mockReset()
+    consultarEstoque.mockResolvedValue({ codigo: 456, estoque: 3 })
     navegar.mockReset()
     useProdutosConhecidos().registrar({ codigo: 123, preco: 59.9 })
   })
@@ -135,19 +137,21 @@ describe('página do carrinho', () => {
     const itens = [{ codigo: 123, quantidade: 2 }, { codigo: 456, quantidade: 5 }]
 
     it('estoque insuficiente marca a linha, avisa no topo e mantém o carrinho', async () => {
-      registrarVenda.mockRejectedValue({ status: 409, title: 't', detail: 'd', codigoErro: 'produto.estoque.insuficiente', argumentos: [3, 456] })
+      registrarVenda.mockRejectedValue({ status: 409, title: 't', detail: 'd', erro: 'Estoque insuficiente para o produto 456' })
       const pagina = await abrir(itens)
 
       await botao(pagina, 'Finalizar compra').trigger('click')
       await flushPromises()
 
       const alerta = pagina.find('[role="alert"]')
-      expect(alerta.text()).toBe('Estoque insuficiente para o produto 456: há 3 unidades.')
+      expect(alerta.text()).toBe('Estoque insuficiente para o produto 456')
       expect(alerta.attributes('tabindex')).toBe('-1')
       expect(document.activeElement).toBe(alerta.element)
       const linhas = pagina.findAll('.lista > li')
       expect(linhas[1]!.classes()).toContain('comErro')
-      expect(linhas[1]!.text()).toContain('Estoque insuficiente: há 3 unidades.')
+      expect(linhas[1]!.text()).toContain('Estoque insuficiente para o produto 456')
+      expect(consultarEstoque).toHaveBeenCalledExactlyOnceWith(456)
+      expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 456)?.estoque).toBe(3)
       expect(linhas[0]!.classes()).not.toContain('comErro')
       expect(useCarrinho().itens.value).toEqual(itens)
       expect(navegar).not.toHaveBeenCalled()
@@ -155,7 +159,7 @@ describe('página do carrinho', () => {
     })
 
     it('alterar a quantidade da linha em erro limpa o erro e o alerta', async () => {
-      registrarVenda.mockRejectedValue({ status: 409, title: 't', detail: 'd', codigoErro: 'produto.estoque.insuficiente', argumentos: [3, 456] })
+      registrarVenda.mockRejectedValue({ status: 409, title: 't', detail: 'd', erro: 'Estoque insuficiente para o produto 456' })
       const pagina = await abrir(itens)
       await botao(pagina, 'Finalizar compra').trigger('click')
       await flushPromises()
