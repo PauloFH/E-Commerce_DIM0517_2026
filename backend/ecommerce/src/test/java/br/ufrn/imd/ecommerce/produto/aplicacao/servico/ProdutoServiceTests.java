@@ -10,6 +10,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import jakarta.validation.ConstraintViolationException;
@@ -69,9 +70,13 @@ class ProdutoServiceTests {
     void publicaSomenteAsMovimentacoesConcluidas() {
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, 10));
-        service.saida(new MovimentoEstoqueDto(1, 13));
+        service.saida(new MovimentoEstoqueDto(1, 7));
 
         assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 0)))
+                .isInstanceOf(ConstraintViolationException.class);
+        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 4)))
+                .isInstanceOf(EstoqueInsuficienteException.class);
+        assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(1, 0)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> service.entrada(new MovimentoEstoqueDto(2, 1)))
                 .isInstanceOf(ProdutoNaoEncontradoException.class);
@@ -81,7 +86,7 @@ class ProdutoServiceTests {
                 .isEqualTo(
                         List.of(
                                 new EstoqueEntrou(null, 1, 10, 10, INSTANTE),
-                                new EstoqueSaiu(null, 1, 13, -3, INSTANTE)));
+                                new EstoqueSaiu(null, 1, 7, 3, INSTANTE)));
         assertThat(eventos)
                 .extracting(e ->
                         e instanceof EstoqueEntrou entrou ? entrou.id() : ((EstoqueSaiu) e).id())
@@ -123,19 +128,6 @@ class ProdutoServiceTests {
     }
 
     @Test
-    void saidaAbaixoDoLimiteFalhaSemAlterar() {
-        service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
-        service.saida(new MovimentoEstoqueDto(1, Integer.MAX_VALUE));
-        service.saida(new MovimentoEstoqueDto(1, 1));
-
-        assertThatThrownBy(() -> service.saida(new MovimentoEstoqueDto(1, 1)))
-                .isInstanceOf(DadosInvalidosException.class)
-                .hasMessage("produto.estoque.limite.excedido");
-        assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque())
-                .isEqualTo(Integer.MIN_VALUE);
-    }
-
-    @Test
     void baixarItensBaixaTodosNaOrdemRecebida() {
         cadastrarComEstoque(1, "59.90", 15);
         cadastrarComEstoque(2, "69.90", 8);
@@ -152,11 +144,9 @@ class ProdutoServiceTests {
         cadastrarComEstoque(1, "1", 15);
         cadastrarComEstoque(2, "1", 8);
         assertThatThrownBy(() -> service.baixarItens(mapa(1, 5, 2, 9)))
-                .isInstanceOf(DadosInvalidosException.class)
-                .hasMessage("produto.estoque.insuficiente")
+                .isInstanceOf(EstoqueInsuficienteException.class)
                 .satisfies(e ->
-                        assertThat(((DadosInvalidosException) e).getArgumentos())
-                                .containsExactly(8, 2));
+                        assertThat(((EstoqueInsuficienteException) e).getCodigo()).isEqualTo(2));
         assertThat(service.consultar(new BuscarProdutoDto(1)).getEstoque()).isEqualTo(15);
         assertThat(service.consultar(new BuscarProdutoDto(2)).getEstoque()).isEqualTo(8);
     }
@@ -222,7 +212,7 @@ class ProdutoServiceTests {
                     try {
                         service.baixarItens(mapa(1, 3, 2, 1));
                         sucessos.incrementAndGet();
-                    } catch (DadosInvalidosException esperada) {
+                    } catch (EstoqueInsuficienteException esperada) {
                         // estoque esgotado: a baixa inteira é recusada
                     }
                 }
@@ -260,10 +250,10 @@ class ProdutoServiceTests {
     @Test
     @Timeout(15)
     void saidasConcorrentesContabilizamTodasAsUnidades() throws Exception {
-        int inicial = 1000;
         int quantidade = 3;
         int threads = 16;
         int saidasPorThread = 100;
+        int inicial = threads * saidasPorThread * quantidade;
         service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ONE));
         service.entrada(new MovimentoEstoqueDto(1, inicial));
         var largada = new CountDownLatch(1);
@@ -288,7 +278,7 @@ class ProdutoServiceTests {
         }
 
         int estoqueFinal = service.consultar(new BuscarProdutoDto(1)).getEstoque();
-        assertThat(estoqueFinal).isEqualTo(inicial - threads * saidasPorThread * quantidade);
+        assertThat(estoqueFinal).isZero();
     }
 
     @ParameterizedTest

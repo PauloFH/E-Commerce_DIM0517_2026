@@ -3,6 +3,8 @@ export interface ProblemDetail {
   title: string
   detail: string
   codigoErro?: string
+  // corpo do 409 de estoque insuficiente: {"erro": "..."}, sem Problem Detail
+  erro?: string
   argumentos?: unknown[]
   erros?: { campo: string, chave: string, mensagem?: string }[]
 }
@@ -43,6 +45,8 @@ export function normalizarErro(erro: unknown, mensagemRede: string, mensagemGene
   }
   const codigoErro = texto(dados.codigoErro)
   if (codigoErro) problema.codigoErro = codigoErro
+  const mensagemErro = texto(dados.erro)
+  if (mensagemErro) problema.erro = mensagemErro
   if (Array.isArray(dados.argumentos)) problema.argumentos = dados.argumentos
   if (Array.isArray(dados.erros)) {
     problema.erros = (dados.erros as Record<string, unknown>[])

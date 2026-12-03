@@ -10,7 +10,7 @@ import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
-import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.VendaRequest;
@@ -72,7 +72,7 @@ class AuditoriaPostgresTests {
 
                 var pedidoInvalido = new VendaRequest(List.of(new ItemVendaRequest(1, 9)));
                 assertThatThrownBy(() -> vendas.vender(pedidoInvalido))
-                        .isInstanceOf(DadosInvalidosException.class);
+                        .isInstanceOf(EstoqueInsuficienteException.class);
                 assertThat(contar(jdbc, "SELECT count(*) FROM event_publication")).isEqualTo(3);
 
                 jdbc.sql(
@@ -193,7 +193,7 @@ class AuditoriaPostgresTests {
     }
 
     @Test
-    void migrationV4PreservaHistoricoERegistraSaldosNegativos() {
+    void migrationV4PreservaHistoricoERecusaSaidaSemEstoque() {
         try (var banco = new PostgreSQLContainer("postgres:18-alpine")) {
             banco.start();
 
@@ -209,14 +209,16 @@ class AuditoriaPostgresTests {
             try (var aplicacao = iniciar(banco)) {
                 var produtos = aplicacao.getBean(ProdutoApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
-                assertThat(produtos.saida(1, new MovimentoEstoqueRequest(10)).getBody())
-                        .isEqualTo(new EstoqueDto(1, -5));
+                assertThatThrownBy(() -> produtos.saida(1, new MovimentoEstoqueRequest(10)))
+                        .isInstanceOf(EstoqueInsuficienteException.class);
+                assertThat(produtos.saida(1, new MovimentoEstoqueRequest(5)).getBody())
+                        .isEqualTo(new EstoqueDto(1, 0));
                 assertThat(produtos.entrada(1, new MovimentoEstoqueRequest(3)).getBody())
-                        .isEqualTo(new EstoqueDto(1, -2));
+                        .isEqualTo(new EstoqueDto(1, 3));
                 await().untilAsserted(() ->
                         assertThat(movimentos(jdbc))
                                 .containsExactlyInAnyOrder(
-                                        "ENTRADA:1:5:5", "SAIDA:1:10:-5", "ENTRADA:1:3:-2"));
+                                        "ENTRADA:1:5:5", "SAIDA:1:5:0", "ENTRADA:1:3:3"));
             }
         }
     }
