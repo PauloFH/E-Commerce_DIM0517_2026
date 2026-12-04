@@ -1,6 +1,7 @@
 package br.ufrn.imd.ecommerce.produto.dominio.modelo;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 
 /**
  * Produto imutável; preço em reais e estoque em unidades inteiras. A pontuação é nula para quem não
@@ -32,6 +33,9 @@ public final class Produto {
      * @param estoque quantidade em unidades
      * @param tipo tipo do produto
      * @param pontuacao pontos de popularidade, nulo se o tipo não pontua
+     * @throws NullPointerException se o tipo for nulo
+     * @throws IllegalArgumentException se o destaque não tiver pontuação não negativa ou o normal
+     *     tiver pontuação
      */
     public Produto(
             Integer codigo,
@@ -39,6 +43,16 @@ public final class Produto {
             Integer estoque,
             TipoProduto tipo,
             Integer pontuacao) {
+        Objects.requireNonNull(tipo, "tipo");
+
+        if ((tipo == TipoProduto.DESTAQUE) != (pontuacao != null)) {
+            throw new IllegalArgumentException("Só o destaque tem pontuação");
+        }
+
+        if (pontuacao != null && pontuacao < 0) {
+            throw new IllegalArgumentException("Pontuação não pode ser negativa");
+        }
+
         this.codigo = codigo;
         this.preco = preco;
         this.estoque = estoque;
@@ -100,7 +114,7 @@ public final class Produto {
      * @return nova pontuação, ou a atual se o produto não pontua
      */
     public Integer pontuacaoAposVenda(int quantidade) {
-        if (tipo != TipoProduto.DESTAQUE || pontuacao == null) {
+        if (tipo != TipoProduto.DESTAQUE) {
             return pontuacao;
         }
 

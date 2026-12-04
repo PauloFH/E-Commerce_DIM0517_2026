@@ -1,6 +1,7 @@
 package br.ufrn.imd.ecommerce.produto.aplicacao.servico;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufrn.imd.ecommerce.produto.adaptador.memoria.ProdutoRepositoryEmMemoria;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
@@ -83,15 +84,28 @@ class ProdutoDestaqueTests {
     }
 
     @Test
-    @DisplayName("só o destaque com pontuação ganha pontos na venda")
-    void soODestaqueComPontuacaoGanhaPontos() {
+    @DisplayName("só o destaque ganha pontos na venda")
+    void soODestaqueGanhaPontos() {
         var normal = new Produto(5, BigDecimal.ONE, 100, TipoProduto.NORMAL, null);
-        var semPontuacao = new Produto(6, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, null);
         var destaque = new Produto(7, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, 10);
 
         assertThat(normal.pontuacaoAposVenda(50)).isNull();
-        assertThat(semPontuacao.pontuacaoAposVenda(50)).isNull();
         assertThat(destaque.pontuacaoAposVenda(54)).isEqualTo(15);
         assertThat(destaque.pontuacaoAposVenda(9)).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("o produto recusa tipo e pontuação incoerentes")
+    void recusaTipoEPontuacaoIncoerentes() {
+        assertThatThrownBy(() -> new Produto(1, BigDecimal.ONE, 1, null, null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new Produto(1, BigDecimal.ONE, 1, TipoProduto.DESTAQUE, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Produto(1, BigDecimal.ONE, 1, TipoProduto.NORMAL, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Produto(1, BigDecimal.ONE, 1, TipoProduto.DESTAQUE, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new Produto(1, BigDecimal.ONE, 1, TipoProduto.DESTAQUE, 0).getPontuacao())
+                .isZero();
     }
 }
