@@ -80,8 +80,8 @@ async function finalizar() {
     // o 409 não informa o disponível: reconsulta para atualizar o limite conhecido do produto
     if (classificado.tipo === 'estoque') {
       try {
-        const { estoque } = await consultarEstoque(classificado.codigo)
-        if (geracao === envio) registrar({ codigo: classificado.codigo, estoque })
+        const { estoque, tipo, pontuacao } = await consultarEstoque(classificado.codigo)
+        if (geracao === envio) registrar({ codigo: classificado.codigo, estoque, tipo, pontuacao })
       }
       catch {
         // a mensagem do 409 já está na tela; sem a consulta o limite conhecido só fica defasado
@@ -89,7 +89,8 @@ async function finalizar() {
     }
     return
   }
-  for (const { codigo, estoque, pontuacao } of venda.itens) registrar({ codigo, estoque, pontuacao })
+  // a venda só traz a pontuação: null é Normal
+  for (const { codigo, estoque, pontuacao } of venda.itens) registrar({ codigo, estoque, tipo: pontuacao === null ? 'NORMAL' : 'DESTAQUE', pontuacao })
   guardar(venda)
   esvaziar()
   await navigateTo('/pedido/confirmado')

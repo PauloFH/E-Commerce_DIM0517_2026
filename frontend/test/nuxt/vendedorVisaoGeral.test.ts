@@ -7,6 +7,8 @@ mockNuxtImport('useProdutosConhecidos', () => () => ({
     { codigo: 123, preco: 59.9, estoque: 15, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 3 },
     { codigo: 789, preco: 24.5, estoque: 0, tipo: 'NORMAL', vistoEm: 2 },
     { codigo: 456, preco: 69.9, estoque: 7, vistoEm: 1 },
+    // incoerente de propósito: um Normal com pontuação velha nunca mostra pontos
+    { codigo: 321, preco: 10, estoque: 2, tipo: 'NORMAL', pontuacao: 15, vistoEm: 0 },
   ]),
   registrar: () => {},
 }))
@@ -19,7 +21,7 @@ describe('visão geral do vendedor', () => {
   it('cada produto tem código, preço, estoque, selo e as ações com os rótulos dos cards', async () => {
     const pagina = await mountSuspended(Pagina, { route: '/vendedor' })
     const linhas = pagina.findAll('tbody tr')
-    expect(linhas).toHaveLength(3)
+    expect(linhas).toHaveLength(4)
 
     const primeira = linhas[0]!
     expect(primeira.find('.codigo').text()).toBe('123')
@@ -51,7 +53,7 @@ describe('visão geral do vendedor', () => {
 
   it('o Destaque tem selo e pontos; o Normal e o tipo desconhecido não mostram pontuação', async () => {
     const pagina = await mountSuspended(Pagina, { route: '/vendedor' })
-    const [destaque, normal, desconhecido] = pagina.findAll('tbody tr')
+    const [destaque, normal, desconhecido, normalComPontos] = pagina.findAll('tbody tr')
 
     expect(destaque!.find('.tipo .selo').text()).toBe('Destaque')
     expect(destaque!.find('.pontos').text()).toBe('15')
@@ -63,6 +65,8 @@ describe('visão geral do vendedor', () => {
     expect(normal!.find('.pontos-card').exists()).toBe(false)
     expect(desconhecido!.find('.tipo').text()).toBe('—')
     expect(desconhecido!.find('.pontos').text()).toBe('—')
+    expect(normalComPontos!.find('.pontos').text()).toBe('—')
+    expect(normalComPontos!.find('.pontos-card').exists()).toBe(false)
   })
 
   it('em inglês os rótulos e o selo acompanham o idioma', async () => {

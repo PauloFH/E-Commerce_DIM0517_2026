@@ -36,8 +36,9 @@ export function registrar(
   if (parcial.preco !== undefined) novo.preco = parcial.preco
   if (parcial.estoque !== undefined) novo.estoque = parcial.estoque
   if (parcial.tipo !== undefined) novo.tipo = parcial.tipo
-  // o null do Normal não vira pontuação
   if (parcial.pontuacao !== undefined && parcial.pontuacao !== null) novo.pontuacao = parcial.pontuacao
+  // fora do Destaque, ou com null explícito, a pontuação guardada deixou de valer
+  if ((parcial.tipo !== undefined && parcial.tipo !== 'DESTAQUE') || parcial.pontuacao === null) delete novo.pontuacao
   return { ...mapa, [parcial.codigo]: novo }
 }
 
@@ -60,7 +61,7 @@ export function lerProdutosDoStorage(json: string | null | undefined): MapaProdu
       // a saída pode deixar o estoque negativo, e ele precisa continuar como esgotado depois de recarregar
       if (Number.isInteger(d.estoque)) p.estoque = d.estoque as number
       if (tipoValido(d.tipo)) p.tipo = d.tipo
-      if (Number.isInteger(d.pontuacao) && (d.pontuacao as number) >= 0) p.pontuacao = d.pontuacao as number
+      if (p.tipo !== 'NORMAL' && Number.isInteger(d.pontuacao) && (d.pontuacao as number) >= 0) p.pontuacao = d.pontuacao as number
       mapa[p.codigo] = p
     }
     return mapa

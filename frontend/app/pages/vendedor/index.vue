@@ -172,11 +172,11 @@ const rotuloSelo = (estoque?: number) => {
             </td>
             <td
               class="body numero pontos"
-              :class="{ secundario: p.pontuacao === undefined }"
+              :class="{ secundario: p.tipo !== 'DESTAQUE' || p.pontuacao === undefined }"
               role="cell"
               :data-rotulo="t('painelProdutos.pontos')"
             >
-              {{ p.pontuacao ?? t('painelProdutos.desconhecido') }}
+              {{ p.tipo === 'DESTAQUE' ? (p.pontuacao ?? t('painelProdutos.desconhecido')) : t('painelProdutos.desconhecido') }}
             </td>
             <td
               class="situacao"

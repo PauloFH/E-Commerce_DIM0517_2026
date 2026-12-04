@@ -50,4 +50,29 @@ describe('produtosConhecidos', () => {
       4: { codigo: 4, tipo: 'NORMAL', vistoEm: 10 },
     })
   })
+
+  it('o recadastro como Normal apaga a pontuação guardada, assim como o null explícito', () => {
+    let mapa = registrar({}, { codigo: 1, tipo: 'DESTAQUE', pontuacao: 15 }, 100)
+    mapa = registrar(mapa, { codigo: 1, tipo: 'NORMAL', pontuacao: null }, 200)
+    expect(mapa[1]).toEqual({ codigo: 1, tipo: 'NORMAL', vistoEm: 200 })
+
+    mapa = registrar({}, { codigo: 2, tipo: 'DESTAQUE', pontuacao: 15 }, 100)
+    mapa = registrar(mapa, { codigo: 2, tipo: 'NORMAL' }, 200)
+    expect(mapa[2]).toEqual({ codigo: 2, tipo: 'NORMAL', vistoEm: 200 })
+
+    mapa = registrar({}, { codigo: 3, tipo: 'DESTAQUE', pontuacao: 15 }, 100)
+    mapa = registrar(mapa, { codigo: 3, pontuacao: null }, 200)
+    expect(mapa[3]).toEqual({ codigo: 3, tipo: 'DESTAQUE', vistoEm: 200 })
+  })
+
+  it('descarta a pontuação de um Normal ao ler o storage', () => {
+    const json = JSON.stringify({
+      1: { codigo: 1, tipo: 'NORMAL', pontuacao: 15, vistoEm: 10 },
+      2: { codigo: 2, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 10 },
+    })
+    expect(lerProdutosDoStorage(json)).toEqual({
+      1: { codigo: 1, tipo: 'NORMAL', vistoEm: 10 },
+      2: { codigo: 2, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 10 },
+    })
+  })
 })

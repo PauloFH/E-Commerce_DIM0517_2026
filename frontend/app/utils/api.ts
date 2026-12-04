@@ -25,6 +25,12 @@ export interface EstoqueProduto {
   estoque: number
 }
 
+// a consulta também traz tipo e pontuação; a entrada e a saída só código e estoque
+export interface EstoqueConsultado extends EstoqueProduto {
+  tipo: TipoProduto
+  pontuacao: number | null
+}
+
 export interface ItemVenda {
   codigo: number
   quantidade: number
