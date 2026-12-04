@@ -6,8 +6,8 @@ import Pagina from '~/pages/pedido/confirmado.vue'
 const venda = {
   total: 189.7,
   itens: [
-    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13 },
-    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 1 },
+    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13, pontuacao: null },
+    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 1, pontuacao: null },
   ],
 }
 
@@ -44,7 +44,7 @@ describe('página do pedido confirmado', () => {
   })
 
   it('não recalcula: o total exibido é o da API, mesmo que os subtotais não somem', async () => {
-    useUltimoPedido().guardar({ total: 20, itens: [{ codigo: 1, quantidade: 1, subtotal: 10, estoque: 0 }] })
+    useUltimoPedido().guardar({ total: 20, itens: [{ codigo: 1, quantidade: 1, subtotal: 10, estoque: 0, pontuacao: null }] })
     const pagina = await abrir()
 
     expect(pagina.find('tfoot').text()).toMatch(/R\$\s*20,00/)

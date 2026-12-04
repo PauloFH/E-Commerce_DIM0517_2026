@@ -2,6 +2,7 @@ package br.ufrn.imd.ecommerce.venda.adaptador.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -55,12 +56,24 @@ class VendaApiTests {
                                 .string(
                                         "{\"total\":189.70,\"itens\":[{\"codigo\":"
                                                 + a
-                                                + ",\"quantidade\":2,\"subtotal\":119.80,\"estoque\":13},{\"codigo\":"
+                                                + ",\"quantidade\":2,\"subtotal\":119.80,\"estoque\":13,\"pontuacao\":null},{\"codigo\":"
                                                 + b
-                                                + ",\"quantidade\":1,\"subtotal\":69.90,\"estoque\":7}]}"))
+                                                + ",\"quantidade\":1,\"subtotal\":69.90,\"estoque\":7,\"pontuacao\":null}]}"))
                 .andExpect(jsonPath("$.itens", hasSize(2)));
         assertThat(estoque(a)).isEqualTo(13);
         assertThat(estoque(b)).isEqualTo(7);
+    }
+
+    @Test
+    void vendaDeDestaqueDevolveAPontuacaoResultanteESoEle() throws Exception {
+        int destaque = cadastrar("10", 100, "DESTAQUE");
+        int normal = cadastrar("10", 100, "NORMAL");
+        vender(corpo(destaque, 54, normal, 54))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.itens[0].codigo").value(destaque))
+                .andExpect(jsonPath("$.itens[0].pontuacao").value(15))
+                .andExpect(jsonPath("$.itens[1].codigo").value(normal))
+                .andExpect(jsonPath("$.itens[1].pontuacao").value(nullValue()));
     }
 
     @Test
@@ -73,7 +86,7 @@ class VendaApiTests {
                                 .string(
                                         "{\"total\":50.00,\"itens\":[{\"codigo\":"
                                                 + a
-                                                + ",\"quantidade\":5,\"subtotal\":50.00,\"estoque\":0}]}"));
+                                                + ",\"quantidade\":5,\"subtotal\":50.00,\"estoque\":0,\"pontuacao\":null}]}"));
         assertThat(estoque(a)).isZero();
     }
 
@@ -280,11 +293,22 @@ class VendaApiTests {
     }
 
     private int cadastrar(String preco, int estoque) throws Exception {
+        return cadastrar(preco, estoque, "NORMAL");
+    }
+
+    private int cadastrar(String preco, int estoque, String tipo) throws Exception {
         int codigo = CODIGOS.incrementAndGet();
         mvc.perform(
                         post("/loja/produto")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"codigo\":" + codigo + ",\"preco\":" + preco + "}"))
+                                .content(
+                                        "{\"codigo\":"
+                                                + codigo
+                                                + ",\"preco\":"
+                                                + preco
+                                                + ",\"tipo\":\""
+                                                + tipo
+                                                + "\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(
                         put("/loja/produto/{codigo}/entrada", codigo)

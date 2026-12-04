@@ -4,6 +4,7 @@ import br.ufrn.imd.ecommerce.compartilhado.api.Problema;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.ProdutoDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,14 +29,14 @@ public interface ProdutoApi {
     /**
      * Cadastra com estoque zero, sem sobrescrever códigos existentes.
      *
-     * @param request código positivo e preço positivo em reais, ambos obrigatórios
-     * @return 201 com código, preço e estoque zero do produto criado; 400 se inválido ou 409 se
-     *     duplicado
+     * @param request código positivo e preço positivo em reais, ambos obrigatórios, e tipo opcional
+     * @return 201 com código, preço, estoque zero, tipo e pontuação do produto criado; 400 se
+     *     inválido ou 409 se duplicado
      */
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação) ou DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas). O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -52,7 +53,7 @@ public interface ProdutoApi {
                             examples =
                                     @ExampleObject(
                                             value =
-                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":0}")))
+                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":0,\"tipo\":\"DESTAQUE\",\"pontuacao\":10}")))
     @ApiResponse(
             responseCode = "400",
             description = "Entrada inválida",
@@ -84,7 +85,7 @@ public interface ProdutoApi {
                                             examples =
                                                     @ExampleObject(
                                                             value =
-                                                                    "{\"codigo\":123,\"preco\":59.90}")))
+                                                                    "{\"codigo\":123,\"preco\":59.90,\"tipo\":\"DESTAQUE\"}")))
                     @RequestBody
                     CadastrarProdutoRequest request);
 
@@ -92,11 +93,12 @@ public interface ProdutoApi {
      * Consulta o estoque pelo identificador, sem expor o preço.
      *
      * @param codigo identificador inteiro positivo
-     * @return 200 com código e estoque; 400 se inválido ou 404 se ausente
+     * @return 200 com código, estoque, tipo e pontuação; 400 se inválido ou 404 se ausente
      */
     @Operation(
             summary = "Consultar estoque",
-            description = "Retorna somente código e estoque em unidades inteiras, sem preço.")
+            description =
+                    "Retorna código, estoque em unidades inteiras, tipo e pontuação (nula para NORMAL), sem preço.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -110,7 +112,10 @@ public interface ProdutoApi {
                     @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = EstoqueDto.class),
-                            examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":15}")))
+                            examples =
+                                    @ExampleObject(
+                                            value =
+                                                    "{\"codigo\":123,\"estoque\":15,\"tipo\":\"DESTAQUE\",\"pontuacao\":10}")))
     @ApiResponse(
             responseCode = "400",
             description = "Código inválido",
@@ -158,7 +163,7 @@ public interface ProdutoApi {
             content =
                     @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = EstoqueDto.class),
+                            schema = @Schema(implementation = EstoqueMovimentadoDto.class),
                             examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":25}")))
     @ApiResponse(
             responseCode = "400",
@@ -178,7 +183,7 @@ public interface ProdutoApi {
             value = "/{codigo}/entrada",
             consumes = "application/json",
             produces = "application/json")
-    ResponseEntity<EstoqueDto> entrada(
+    ResponseEntity<EstoqueMovimentadoDto> entrada(
             @Parameter(
                             description = "Identificador inteiro positivo",
                             example = "1",
@@ -224,7 +229,7 @@ public interface ProdutoApi {
             content =
                     @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = EstoqueDto.class),
+                            schema = @Schema(implementation = EstoqueMovimentadoDto.class),
                             examples = @ExampleObject(value = "{\"codigo\":123,\"estoque\":5}")))
     @ApiResponse(
             responseCode = "400",
@@ -255,7 +260,7 @@ public interface ProdutoApi {
             value = "/{codigo}/saida",
             consumes = "application/json",
             produces = "application/json")
-    ResponseEntity<EstoqueDto> saida(
+    ResponseEntity<EstoqueMovimentadoDto> saida(
             @Parameter(
                             description = "Identificador inteiro positivo",
                             example = "1",

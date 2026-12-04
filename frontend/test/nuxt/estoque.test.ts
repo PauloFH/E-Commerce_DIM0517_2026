@@ -32,6 +32,16 @@ describe('página Gerenciar estoque', () => {
     expect(pagina.find('dl').text()).toContain('Em estoque')
   })
 
+  it('a consulta registra também o tipo e a pontuação do produto conhecido', async () => {
+    consultarEstoque.mockResolvedValue({ codigo: 123, estoque: 15, tipo: 'DESTAQUE', pontuacao: 25 })
+    // espera a leitura do localStorage terminar para não apagar o que a página registrar
+    useProdutosConhecidos()
+    await new Promise<void>(resolve => onNuxtReady(() => resolve()))
+    await abrir()
+    expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 123))
+      .toMatchObject({ estoque: 15, tipo: 'DESTAQUE', pontuacao: 25 })
+  })
+
   it('404 mostra o erro no campo e some com o resumo', async () => {
     consultarEstoque.mockRejectedValue({ status: 404 })
     const pagina = await abrir()
