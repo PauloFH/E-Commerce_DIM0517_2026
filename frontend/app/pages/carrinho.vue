@@ -105,8 +105,11 @@ async function finalizar() {
         <h1 class="heading-lg">
           {{ itens.length ? t('paginas.carrinho.tituloQtd', itens.length) : t('paginas.carrinho.titulo') }}
         </h1>
-        <p class="body secundario">
-          {{ itens.length ? t('paginas.carrinho.texto') : t('paginas.carrinho.vazioTitulo') }}
+        <p
+          v-if="itens.length"
+          class="body secundario"
+        >
+          {{ t('paginas.carrinho.texto') }}
         </p>
       </div>
 

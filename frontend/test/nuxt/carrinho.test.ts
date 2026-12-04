@@ -75,6 +75,7 @@ describe('página do carrinho', () => {
 
     expect(pagina.find('h1').text()).toBe('Carrinho')
     expect(pagina.find('h2').text()).toBe('Seu carrinho está vazio')
+    expect(pagina.text().split('Seu carrinho está vazio')).toHaveLength(2)
     expect(pagina.find('section a[href="/"]').text()).toBe('Ver produtos')
     expect(pagina.find('aside').exists()).toBe(false)
   })

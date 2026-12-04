@@ -159,7 +159,7 @@ const rotuloSelo = (estoque?: number) => {
               </KButton>
               <KButton
                 variante="texto"
-                :to="`/vendedor/estoque?codigo=${p.codigo}`"
+                :to="`/vendedor/estoque?codigo=${p.codigo}&aba=baixa`"
                 :aria-label="t('painelProdutos.baixaProduto', { codigo: p.codigo })"
               >
                 {{ t('painelProdutos.baixa') }}
