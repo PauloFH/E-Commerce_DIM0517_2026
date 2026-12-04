@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.cfg.EnumFeature;
 import tools.jackson.databind.type.LogicalType;
 
 /** Configuração de tipos JSON usada por todos os adaptadores HTTP. */
@@ -12,14 +13,15 @@ import tools.jackson.databind.type.LogicalType;
 public class JacksonConfig {
     /**
      * Impede arredondamento de decimais em inteiros, conversão de texto ou booleanos em números e
-     * uso de número ou texto vazio no lugar de um valor de enum.
+     * uso de número, texto numérico ou texto vazio no lugar de um valor de enum.
      *
      * @return customização do JsonMapper fornecido pelo Boot
      */
     @Bean
     public JsonMapperBuilderCustomizer numerosEstritos() {
         return builder ->
-                builder.withCoercionConfig(
+                builder.enable(EnumFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
+                        .withCoercionConfig(
                                 LogicalType.Integer,
                                 config ->
                                         config.setCoercion(

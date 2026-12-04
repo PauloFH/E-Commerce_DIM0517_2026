@@ -65,7 +65,7 @@ class ProdutoApiTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"XYZ\"", "\"destaque\"", "1", "true", "\"\""})
+    @ValueSource(strings = {"\"XYZ\"", "\"destaque\"", "1", "\"1\"", "\"0\"", "true", "\"\""})
     void tipoDesconhecidoRetorna400(String valor) throws Exception {
         mvc.perform(
                         post("/loja/produto")
