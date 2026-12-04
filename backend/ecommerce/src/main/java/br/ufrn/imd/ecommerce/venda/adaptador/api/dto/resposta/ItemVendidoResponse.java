@@ -1,5 +1,6 @@
 package br.ufrn.imd.ecommerce.venda.adaptador.api.dto.resposta;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
 /**
@@ -16,4 +17,4 @@ public record ItemVendidoResponse(
         Integer quantidade,
         BigDecimal subtotal,
         Integer estoque,
-        Integer pontuacao) {}
+        @Schema(types = {"integer", "null"}) Integer pontuacao) {}

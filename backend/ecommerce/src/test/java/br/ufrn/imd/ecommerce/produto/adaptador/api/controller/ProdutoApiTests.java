@@ -35,8 +35,10 @@ class ProdutoApiTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.codigo").value(codigo))
                 .andExpect(jsonPath("$.preco").doesNotExist())
-                .andExpect(jsonPath("$.*", hasSize(2)))
-                .andExpect(jsonPath("$.estoque").value(15));
+                .andExpect(jsonPath("$.*", hasSize(4)))
+                .andExpect(jsonPath("$.estoque").value(15))
+                .andExpect(jsonPath("$.tipo").value("NORMAL"))
+                .andExpect(jsonPath("$.pontuacao").value(nullValue()));
         mvc.perform(
                         put("/loja/produto/{codigo}/entrada", codigo)
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -62,6 +64,24 @@ class ProdutoApiTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tipo").value("DESTAQUE"))
                 .andExpect(jsonPath("$.pontuacao").value(10));
+    }
+
+    @Test
+    void consultaDeDestaqueTrazTipoEPontuacao() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":"
+                                                + codigo
+                                                + ",\"preco\":59.90,\"tipo\":\"DESTAQUE\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("DESTAQUE"))
+                .andExpect(jsonPath("$.pontuacao").value(10))
+                .andExpect(jsonPath("$.*", hasSize(4)));
     }
 
     @ParameterizedTest

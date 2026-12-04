@@ -9,7 +9,7 @@ import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
-import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
@@ -213,9 +213,9 @@ class AuditoriaPostgresTests {
                 assertThatThrownBy(() -> produtos.saida(1, new MovimentoEstoqueRequest(10)))
                         .isInstanceOf(EstoqueInsuficienteException.class);
                 assertThat(produtos.saida(1, new MovimentoEstoqueRequest(5)).getBody())
-                        .isEqualTo(new EstoqueDto(1, 0));
+                        .isEqualTo(new EstoqueMovimentadoDto(1, 0));
                 assertThat(produtos.entrada(1, new MovimentoEstoqueRequest(3)).getBody())
-                        .isEqualTo(new EstoqueDto(1, 3));
+                        .isEqualTo(new EstoqueMovimentadoDto(1, 3));
                 await().untilAsserted(() ->
                         assertThat(movimentos(jdbc))
                                 .containsExactlyInAnyOrder(
