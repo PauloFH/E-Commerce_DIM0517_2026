@@ -176,25 +176,28 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
 
         for (var item : quantidades.entrySet()) {
             Produto atual = atuais.get(item.getKey());
-            Integer pontuacao = atual.pontuacaoAposVenda(item.getValue());
-            // Estoque e pontuação no mesmo UPDATE, dentro da transação que trava as linhas.
-            int estoque =
+            // Estoque e pontuação no mesmo UPDATE, dentro da transação que trava as linhas; os
+            // valores devolvidos vêm do banco.
+            Produto baixado =
                     jdbc.sql(
                                     "UPDATE produto SET estoque = estoque - ?,"
                                             + " pontuacao = CASE WHEN tipo = 'DESTAQUE' AND pontuacao IS NOT NULL"
                                             + " THEN LEAST(pontuacao::bigint + ?, 2147483647)"
                                             + " ELSE pontuacao END"
-                                            + " WHERE codigo = ? RETURNING estoque")
+                                            + " WHERE codigo = ? RETURNING estoque, pontuacao")
                             .params(
                                     item.getValue(),
                                     Produto.pontosDaVenda(item.getValue()),
                                     item.getKey())
-                            .query(Integer.class)
+                            .query((rs, linha) ->
+                                    new Produto(
+                                            item.getKey(),
+                                            atual.getPreco(),
+                                            rs.getInt("estoque"),
+                                            atual.getTipo(),
+                                            rs.getObject("pontuacao", Integer.class)))
                             .single();
-            baixados.put(
-                    item.getKey(),
-                    new Produto(
-                            item.getKey(), atual.getPreco(), estoque, atual.getTipo(), pontuacao));
+            baixados.put(item.getKey(), baixado);
         }
 
         return new ResultadoBaixa.Baixado(Collections.unmodifiableMap(baixados));

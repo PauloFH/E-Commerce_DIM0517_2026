@@ -17,6 +17,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -252,6 +253,45 @@ public abstract class ProdutoRepositoryContrato {
             }
         }
         assertEstoques(100, 100);
+    }
+
+    @Test
+    @Timeout(15)
+    void baixasESaidasConcorrentesDeDestaqueSomamExatamenteAPontuacao() throws Exception {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 100_000, TipoProduto.DESTAQUE, 10));
+        AtomicLong pontos = new AtomicLong(10);
+        AtomicLong unidades = new AtomicLong(100_000);
+        CountDownLatch inicio = new CountDownLatch(1);
+        List<Callable<Void>> tarefas = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int deslocamento = i;
+            tarefas.add(() -> {
+                inicio.await();
+                for (int j = 1; j <= 100; j++) {
+                    int quantidade = (j * 7 + deslocamento) % 37 + 1;
+                    if (j % 4 == 0) {
+                        repository.subtrairEstoque(4, quantidade);
+                    } else {
+                        repository.baixarEstoque(Map.of(4, quantidade));
+                        pontos.addAndGet(Produto.pontosDaVenda(quantidade));
+                    }
+                    unidades.addAndGet(-quantidade);
+                }
+                return null;
+            });
+        }
+
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            var resultados = tarefas.stream().map(executor::submit).toList();
+            inicio.countDown();
+            for (var resultado : resultados) {
+                resultado.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        var produto = repository.buscar(4).orElseThrow();
+        assertThat(produto.getEstoque()).isEqualTo(unidades.intValue());
+        assertThat(produto.getPontuacao()).isEqualTo(pontos.intValue());
     }
 
     @Test
