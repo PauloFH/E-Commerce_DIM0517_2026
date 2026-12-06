@@ -35,14 +35,15 @@ public interface ProdutoApi {
     /**
      * Cadastra com estoque zero, sem sobrescrever códigos existentes.
      *
-     * @param request código positivo e preço positivo em reais, ambos obrigatórios, e tipo opcional
+     * @param request código positivo e preço não negativo em reais, ambos obrigatórios, e tipo
+     *     opcional
      * @return 201 com código, preço, estoque zero, tipo e pontuação do produto criado; 400 se
      *     inválido ou 409 se duplicado
      */
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação), DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas) ou IMPORTADO (sem pontuação). O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação), DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas) ou IMPORTADO (sem pontuação). O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,

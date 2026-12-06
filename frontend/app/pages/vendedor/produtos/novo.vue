@@ -12,7 +12,8 @@ useHead({ title: () => `${t('paginas.novoProduto.titulo')} · kompraki` })
 interface Mensagem { chave: string, parametros?: Record<string, unknown> }
 
 const codigoTexto = ref('')
-const centavos = ref(0)
+const precoDigitado = ref('')
+const centavos = computed(() => centavosDe(precoDigitado.value))
 const erroCodigo = ref<Mensagem | null>(null)
 const erroPreco = ref<Mensagem | null>(null)
 const erroGeral = ref<Mensagem | null>(null)
@@ -27,12 +28,21 @@ const opcoesTipo: { valor: TipoProduto, chave: 'tipoNormal' | 'tipoDestaque' | '
   { valor: 'IMPORTADO', chave: 'tipoImportado' },
 ]
 
-const precoTexto = computed(() => (centavos.value ? formatarPreco(centavos.value / 100, locale.value) : ''))
+const precoTexto = computed(() => {
+  const valor = centavos.value
+  if (valor === 'negativo') return precoDigitado.value
+  return valor === null ? '' : formatarPreco(valor / 100, locale.value)
+})
+
+const precoPrevia = computed(() => typeof centavos.value === 'number' ? centavos.value / 100 : 0)
 
 // formata direto no campo: se o valor formatado não muda (ex.: digitou uma letra), o Vue não redesenha
-function mascararPreco(evento: Event) {
+function mascararPreco(evento: InputEvent) {
   const campo = evento.target as HTMLInputElement
-  centavos.value = centavosDe(campo.value)
+  const apagandoZero = evento.inputType?.startsWith('delete')
+    && centavos.value === 0 && centavosDe(campo.value) === 0
+
+  precoDigitado.value = apagandoZero ? '' : campo.value
   campo.value = precoTexto.value
   erroPreco.value = null
 }
@@ -50,10 +60,17 @@ function mostrarErroDaApi(problema: ProblemDetail, codigo: number) {
     return
   }
   // no 400 o campo vem como caminho (ex.: dados.preco); vale o último trecho
-  const campos = new Set(problema.erros?.map(e => e.campo.split('.').pop()))
-  if (problema.status === 400 && (campos.has('codigo') || campos.has('preco'))) {
-    if (campos.has('codigo')) erroCodigo.value = { chave: 'paginas.novoProduto.erros.codigoInvalido' }
-    if (campos.has('preco')) erroPreco.value = { chave: 'paginas.novoProduto.erros.precoObrigatorio' }
+  const codigoInvalido = problema.erros?.some(e => e.campo.split('.').pop() === 'codigo')
+  const precoInvalido = problema.erros?.find(e => e.campo.split('.').pop() === 'preco')
+  if (problema.status === 400 && (codigoInvalido || precoInvalido)) {
+    if (codigoInvalido) erroCodigo.value = { chave: 'paginas.novoProduto.erros.codigoInvalido' }
+    if (precoInvalido) {
+      erroPreco.value = {
+        chave: precoInvalido.chave === 'produto.preco.nao.negativo'
+          ? 'paginas.novoProduto.erros.precoNegativo'
+          : 'paginas.novoProduto.erros.precoObrigatorio',
+      }
+    }
     return
   }
   erroGeral.value = { chave: problema.status === 0 ? 'erros.rede' : 'erros.generico' }
@@ -62,33 +79,49 @@ function mostrarErroDaApi(problema: ProblemDetail, codigo: number) {
 // guarda a chave, e não o texto, para a mensagem acompanhar a troca de idioma
 const traduzir = (m: Mensagem | null) => (m ? t(m.chave, m.parametros ?? {}) : undefined)
 
-function validar(): boolean {
+function validar(): number | null {
   const codigo = validarCodigo(codigoTexto.value)
   erroCodigo.value = codigo === 'obrigatorio'
     ? { chave: 'paginas.novoProduto.erros.codigoObrigatorio' }
     : codigo === 'invalido' ? { chave: 'paginas.novoProduto.erros.codigoInvalido' } : null
-  const preco = validarPreco(centavos.value)
-  erroPreco.value = preco === 'obrigatorio'
-    ? { chave: 'paginas.novoProduto.erros.precoObrigatorio' }
-    : preco === 'acimaDoLimite' ? { chave: 'paginas.novoProduto.erros.precoAcimaDoLimite', parametros: { maximo: formatarPreco(9_999_999_999.99, locale.value) } } : null
-  return !erroCodigo.value && !erroPreco.value
+  const valor = centavos.value
+  const preco = validarPreco(valor)
+  erroPreco.value = null
+  if (preco === 'obrigatorio') {
+    erroPreco.value = { chave: 'paginas.novoProduto.erros.precoObrigatorio' }
+  }
+  else if (preco === 'negativo') {
+    erroPreco.value = { chave: 'paginas.novoProduto.erros.precoNegativo' }
+  }
+  else if (preco === 'acimaDoLimite') {
+    erroPreco.value = { chave: 'paginas.novoProduto.erros.precoAcimaDoLimite', parametros: { maximo: formatarPreco(9_999_999_999.99, locale.value) } }
+  }
+
+  if (erroCodigo.value || erroPreco.value || typeof valor !== 'number') return null
+  return valor
 }
 
 async function cadastrar() {
   criado.value = null
   erroGeral.value = null
-  if (!validar() || enviando.value) return
-  const enviado = { texto: codigoTexto.value, centavos: centavos.value, tipo: tipo.value }
+  const valor = validar()
+  if (valor === null || enviando.value) return
+
+  const enviado = { texto: codigoTexto.value, preco: precoDigitado.value, tipo: tipo.value }
   const codigo = Number(enviado.texto.trim())
   enviando.value = true
   try {
-    const produto = await cadastrarProduto(codigo, enviado.centavos / 100, enviado.tipo)
+    const produto = await cadastrarProduto(codigo, valor / 100, enviado.tipo)
     registrar(produto)
     criado.value = { codigo: produto.codigo, pontos: produto.tipo === 'DESTAQUE' ? produto.pontuacao : null }
     // só limpa se o vendedor não começou a digitar o próximo produto durante o envio
-    if (codigoTexto.value === enviado.texto && centavos.value === enviado.centavos && tipo.value === enviado.tipo) {
+    if (
+      codigoTexto.value === enviado.texto
+      && precoDigitado.value === enviado.preco
+      && tipo.value === enviado.tipo
+    ) {
       codigoTexto.value = ''
-      centavos.value = 0
+      precoDigitado.value = ''
       tipo.value = 'NORMAL'
     }
   }
@@ -217,7 +250,7 @@ async function cadastrar() {
         >
           <ProductCard
             :codigo="codigoPrevia"
-            :preco="centavos / 100"
+            :preco="precoPrevia"
             :estoque="0"
           />
         </div>

@@ -31,7 +31,36 @@ describe('tela Novo produto', () => {
 
     expect(cadastrarProduto).not.toHaveBeenCalled()
     expect(tela.text()).toContain('Use um número inteiro maior que zero.')
-    expect(tela.text()).toContain('Informe um preço maior que zero.')
+    expect(tela.text()).toContain('Informe o preço.')
+  })
+
+  it('exibe preço zero e permite apagar o valor para voltar ao campo vazio', async () => {
+    const tela = await preencher('123', '0')
+    const campoPreco = tela.findAll('input')[1]!
+    expect(campoPreco.element.value.replace(/\s/g, ' ')).toBe('R$ 0,00')
+
+    campoPreco.element.value = 'R$ 0,0'
+    campoPreco.element.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }))
+    await tela.find('form').trigger('submit')
+
+    expect(campoPreco.element.value).toBe('')
+    expect(tela.text()).toContain('Informe o preço.')
+    expect(cadastrarProduto).not.toHaveBeenCalled()
+  })
+
+  it('preserva o sinal digitado e recusa negativos digitados ou colados', async () => {
+    const tela = await preencher('123', '-')
+    const campoPreco = tela.findAll('input')[1]!
+    expect(campoPreco.element.value).toBe('-')
+
+    await campoPreco.setValue(campoPreco.element.value + '5')
+    await tela.find('form').trigger('submit')
+    expect(tela.text()).toContain('O preço não pode ser negativo.')
+
+    await campoPreco.setValue('R$ −1,00')
+    await tela.find('form').trigger('submit')
+    expect(tela.text()).toContain('O preço não pode ser negativo.')
+    expect(cadastrarProduto).not.toHaveBeenCalled()
   })
 
   it('código duplicado (409) aparece no campo do código', async () => {
@@ -62,12 +91,22 @@ describe('tela Novo produto', () => {
   })
 
   it('400 da API com erro de campo aparece no campo', async () => {
-    cadastrarProduto.mockRejectedValue({ status: 400, title: 'Bad Request', detail: 'requisicao.dados.invalidos', erros: [{ campo: 'dados.preco', chave: 'produto.preco.positivo' }] })
+    cadastrarProduto.mockRejectedValue({ status: 400, title: 'Bad Request', detail: 'requisicao.dados.invalidos', erros: [{ campo: 'dados.preco', chave: 'produto.preco.nao.negativo' }] })
     const tela = await preencher('123', '5990')
     await tela.find('form').trigger('submit')
 
-    await vi.waitFor(() => expect(tela.text()).toContain('Informe um preço maior que zero.'))
+    await vi.waitFor(() => expect(tela.text()).toContain('O preço não pode ser negativo.'))
     expect(tela.findAll('input')[1]!.attributes('aria-invalid')).toBe('true')
+  })
+
+  it('envia preço zero e limpa o campo após o cadastro', async () => {
+    cadastrarProduto.mockResolvedValue({ codigo: 124, preco: 0, estoque: 0 })
+    const tela = await preencher('124', '0,00')
+    await tela.find('form').trigger('submit')
+
+    expect(cadastrarProduto).toHaveBeenCalledWith(124, 0, 'NORMAL')
+    await vi.waitFor(() => expect(tela.text()).toContain('Produto 124 criado com estoque 0.'))
+    expect(tela.findAll('input')[1]!.element.value).toBe('')
   })
 
   it('no sucesso guarda o produto, limpa o formulário e oferece repor estoque', async () => {

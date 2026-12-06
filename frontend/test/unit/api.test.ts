@@ -15,8 +15,8 @@ describe('normalizarErro', () => {
   })
 
   it('mantém só os erros de validação bem formados', () => {
-    const erro = { response: {}, status: 400, data: { status: 400, detail: 'requisicao.dados.invalidos', erros: [{ campo: 'preco', chave: 'produto.preco.positivo' }, { campo: 1 }, null] } }
-    expect(normalizarErro(erro, 'rede', 'generico').erros).toEqual([{ campo: 'preco', chave: 'produto.preco.positivo' }])
+    const erro = { response: {}, status: 400, data: { status: 400, detail: 'requisicao.dados.invalidos', erros: [{ campo: 'preco', chave: 'produto.preco.nao.negativo' }, { campo: 1 }, null] } }
+    expect(normalizarErro(erro, 'rede', 'generico').erros).toEqual([{ campo: 'preco', chave: 'produto.preco.nao.negativo' }])
   })
 
   it('preserva os argumentos e a mensagem traduzida dos erros', () => {

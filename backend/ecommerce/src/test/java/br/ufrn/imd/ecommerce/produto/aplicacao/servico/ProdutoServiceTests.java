@@ -295,9 +295,18 @@ class ProdutoServiceTests {
                 .isInstanceOf(ConstraintViolationException.class);
     }
 
+    @Test
+    void cadastraPrecoZero() {
+        var cadastrado = service.cadastrar(new CadastrarProdutoDto(1, BigDecimal.ZERO));
+
+        assertThat(cadastrado.getPreco()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(service.consultar(new BuscarProdutoDto(1)).getPreco())
+                .isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"0", "-0.01"})
+    @ValueSource(strings = {"-0.01"})
     void rejeitaPrecoInvalido(String preco) {
         BigDecimal valor = null;
         if (preco != null) {

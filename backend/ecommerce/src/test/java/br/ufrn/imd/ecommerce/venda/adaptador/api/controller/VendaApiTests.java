@@ -156,14 +156,43 @@ class VendaApiTests {
         assertThat(estoque(a)).isEqualTo(10);
     }
 
-    @Test
-    void errosApontamALinhaECampoDoItem() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void quantidadeInvalidaRecusaVendaDeItemUnicoSemAlterarEstoque(int quantidade)
+            throws Exception {
+        int codigo = cadastrar("10", 10);
+        vender(
+                        """
+                        {"itens":[{"codigo":%d,"quantidade":%d}]}
+                        """
+                                .formatted(codigo, quantidade))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("itens[0].quantidade"))
+                .andExpect(jsonPath("$.erros[0].chave").value("produto.quantidade.positiva"));
+        assertThat(estoque(codigo)).isEqualTo(10);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void quantidadeInvalidaEntreItensValidosRecusaVendaToda(int quantidade) throws Exception {
         int a = cadastrar("10", 10);
-        vender(corpo(a, 1, a, 0))
+        int b = cadastrar("20", 20);
+        int c = cadastrar("30", 30);
+
+        vender(
+                        """
+                        {"itens":[{"codigo":%d,"quantidade":1},
+                                  {"codigo":%d,"quantidade":%d},
+                                  {"codigo":%d,"quantidade":1}]}
+                        """
+                                .formatted(a, b, quantidade, c))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros", hasSize(1)))
                 .andExpect(jsonPath("$.erros[0].campo").value("itens[1].quantidade"))
                 .andExpect(jsonPath("$.erros[0].chave").value("produto.quantidade.positiva"));
+        assertThat(estoque(a)).isEqualTo(10);
+        assertThat(estoque(b)).isEqualTo(20);
+        assertThat(estoque(c)).isEqualTo(30);
     }
 
     @ParameterizedTest

@@ -8,7 +8,7 @@ import java.math.BigDecimal;
  * Corpo HTTP do cadastro; restrições são executadas nos DTOs da aplicação.
  *
  * @param codigo identificador positivo obrigatório
- * @param preco preço positivo obrigatório em reais
+ * @param preco preço não negativo obrigatório em reais
  * @param tipo NORMAL, DESTAQUE ou IMPORTADO; opcional, ausente vale NORMAL
  */
 public record CadastrarProdutoRequest(
