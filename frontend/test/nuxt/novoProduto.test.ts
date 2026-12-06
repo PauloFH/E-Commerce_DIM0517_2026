@@ -83,15 +83,29 @@ describe('tela Novo produto', () => {
       .toMatchObject({ codigo: 321, preco: 59.9, estoque: 0 })
   })
 
-  it('mostra os dois tipos num radiogroup com Normal marcado', async () => {
+  it('mostra os três tipos num radiogroup com Normal marcado', async () => {
     const tela = await mountSuspended(NovoProduto)
     const grupo = tela.find('[role="radiogroup"]')
 
     expect(grupo.text()).toContain('Tipo do produto')
     expect(grupo.text()).toContain('Produto comum, sem pontuação.')
     expect(grupo.text()).toContain('Começa com 10 pontos e ganha 1 a cada 10 unidades vendidas.')
+    expect(grupo.text()).toContain('O preço pode ser reajustado por uma taxa percentual.')
     const radios = grupo.findAll('input[type="radio"]')
-    expect(radios.map(r => (r.element as HTMLInputElement).checked)).toEqual([true, false])
+    expect(radios.map(r => (r.element as HTMLInputElement).checked)).toEqual([true, false, false])
+  })
+
+  it('envia e registra o produto Importado sem pontuação', async () => {
+    cadastrarProduto.mockResolvedValue({ codigo: 654, preco: 200, estoque: 0, tipo: 'IMPORTADO', pontuacao: null })
+    const tela = await preencher('654', '20000')
+    await tela.get('input[value="IMPORTADO"]').setValue(true)
+    await tela.get('form').trigger('submit')
+
+    expect(cadastrarProduto).toHaveBeenCalledWith(654, 200, 'IMPORTADO')
+    await vi.waitFor(() => expect(tela.text()).toContain('Produto 654 criado com estoque 0.'))
+    expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 654))
+      .toMatchObject({ tipo: 'IMPORTADO', preco: 200, estoque: 0 })
+    expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 654)?.pontuacao).toBeUndefined()
   })
 
   it('envia o tipo Destaque, avisa os pontos iniciais e volta para Normal', async () => {

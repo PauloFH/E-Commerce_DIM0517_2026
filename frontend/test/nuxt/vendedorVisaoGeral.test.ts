@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import Pagina from '~/pages/vendedor/index.vue'
 
+mockNuxtImport('useLoja', () => () => ({
+  consultarReajuste: async () => [],
+}))
+
 mockNuxtImport('useProdutosConhecidos', () => () => ({
   produtos: computed(() => [
     { codigo: 123, preco: 59.9, estoque: 15, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 3 },
@@ -9,6 +13,7 @@ mockNuxtImport('useProdutosConhecidos', () => () => ({
     { codigo: 456, preco: 69.9, estoque: 7, vistoEm: 1 },
     // incoerente de propósito: um Normal com pontuação velha nunca mostra pontos
     { codigo: 321, preco: 10, estoque: 2, tipo: 'NORMAL', pontuacao: 15, vistoEm: 0 },
+    { codigo: 654, preco: 200, estoque: 7, tipo: 'IMPORTADO', vistoEm: 0 },
   ]),
   registrar: () => {},
 }))
@@ -21,7 +26,7 @@ describe('visão geral do vendedor', () => {
   it('cada produto tem código, preço, estoque, selo e as ações com os rótulos dos cards', async () => {
     const pagina = await mountSuspended(Pagina, { route: '/vendedor' })
     const linhas = pagina.findAll('tbody tr')
-    expect(linhas).toHaveLength(4)
+    expect(linhas).toHaveLength(5)
 
     const primeira = linhas[0]!
     expect(primeira.find('.codigo').text()).toBe('123')
@@ -52,12 +57,12 @@ describe('visão geral do vendedor', () => {
     const pagina = await mountSuspended(Pagina, { route: '/vendedor' })
     expect(pagina.findAll('thead th').map(th => th.text()))
       .toEqual(['Código', 'Preço', 'Estoque', 'Tipo', 'Pontos', 'Situação', 'Ações'])
-    expect(pagina.text()).toContain('Produtos Destaque começam com 10 pontos e ganham 1 ponto a cada 10 unidades vendidas.')
+    expect(pagina.text()).toContain('Produtos importados podem ter o preço reajustado por uma taxa percentual, todos de uma vez, no painel abaixo da tabela.')
   })
 
   it('o Destaque tem selo e pontos; o Normal e o tipo desconhecido não mostram pontuação', async () => {
     const pagina = await mountSuspended(Pagina, { route: '/vendedor' })
-    const [destaque, normal, desconhecido, normalComPontos] = pagina.findAll('tbody tr')
+    const [destaque, normal, desconhecido, normalComPontos, importado] = pagina.findAll('tbody tr')
 
     expect(destaque!.find('.tipo .selo').text()).toBe('Destaque')
     expect(destaque!.find('.pontos').text()).toBe('15')
@@ -71,6 +76,9 @@ describe('visão geral do vendedor', () => {
     expect(desconhecido!.find('.pontos').text()).toBe('—')
     expect(normalComPontos!.find('.pontos').text()).toBe('—')
     expect(normalComPontos!.find('.pontos-card').exists()).toBe(false)
+    expect(importado!.get('.tipo .importado').text()).toBe('Importado')
+    expect(importado!.get('.pontos').text()).toBe('—')
+    expect(importado!.find('.pontos-card').exists()).toBe(false)
   })
 
   it('em inglês os rótulos e o selo acompanham o idioma', async () => {

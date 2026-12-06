@@ -158,6 +158,19 @@ describe('página do carrinho', () => {
     expect(normal.pontuacao).toBeUndefined()
   })
 
+  it('depois da venda preserva o tipo e o preço conhecido do Importado', async () => {
+    useProdutosConhecidos().registrar({ codigo: 123, tipo: 'IMPORTADO', preco: 59.9 })
+    registrarVenda.mockResolvedValue(venda)
+    const pagina = await abrir()
+
+    await botao(pagina, 'Finalizar compra').trigger('click')
+    await flushPromises()
+
+    const importado = useProdutosConhecidos().produtos.value.find(p => p.codigo === 123)
+    expect(importado).toMatchObject({ tipo: 'IMPORTADO', preco: 59.9, estoque: 13 })
+    expect(importado?.pontuacao).toBeUndefined()
+  })
+
   it('enquanto envia, o botão fica ocupado e os controles desabilitados', async () => {
     let concluir!: (v: typeof venda) => void
     registrarVenda.mockReturnValue(new Promise((resolve) => {
