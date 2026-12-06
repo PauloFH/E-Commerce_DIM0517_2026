@@ -1,5 +1,6 @@
 package br.ufrn.imd.ecommerce.produto.adaptador.api.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ProdutoApiTests {
     private static final AtomicInteger CODIGOS = new AtomicInteger(1000);
     @Autowired private MockMvc mvc;
+    @Autowired private ProdutoRepository repository;
 
     @Test
     void cadastraConsultaERepoeComContratoHttp() throws Exception {
@@ -172,6 +175,10 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.codigo").value(codigo))
                 .andExpect(jsonPath("$.preco").value(0))
                 .andExpect(jsonPath("$.estoque").value(0));
+
+        var salvo = repository.buscar(codigo).orElseThrow();
+        assertThat(salvo.getPreco()).isZero();
+        assertThat(salvo.getEstoque()).isZero();
     }
 
     @Test
