@@ -96,10 +96,10 @@ async function consultar() {
   ocupado.value = true
   try {
     await navigateTo({ query: { ...route.query, codigo: String(numero) } }, { replace: true })
-    const { estoque } = await consultarEstoque(numero)
+    const { estoque, tipo, pontuacao } = await consultarEstoque(numero)
     if (consulta !== ultimaConsulta) return
     produto.value = { codigo: numero, estoque }
-    registrar({ codigo: numero, estoque })
+    registrar({ codigo: numero, estoque, tipo, pontuacao })
   }
   catch (erro) {
     if (consulta === ultimaConsulta) tratarFalha(erro, numero)
@@ -160,11 +160,11 @@ async function pedirBaixa() {
     // o estoque em tela pode estar defasado (outra reposição): confere no servidor antes de bloquear
     ocupado.value = true
     try {
-      const { estoque } = await consultarEstoque(numero)
+      const { estoque, tipo, pontuacao } = await consultarEstoque(numero)
       if (produto.value?.codigo !== numero) return
       antes = estoque
       produto.value = { codigo: numero, estoque }
-      registrar({ codigo: numero, estoque })
+      registrar({ codigo: numero, estoque, tipo, pontuacao })
     }
     catch {
       semConsulta = true // segue para a confirmação: o servidor decide (409)
@@ -202,9 +202,9 @@ async function confirmarBaixa() {
       // o 409 não traz o disponível: o estoque mudou depois da consulta, então consulta de novo
       erroQuantidade.value = estoqueInsuficiente(baixa.antes, problema.erro)
       try {
-        const { estoque } = await consultarEstoque(baixa.codigo)
+        const { estoque, tipo, pontuacao } = await consultarEstoque(baixa.codigo)
         produto.value = { codigo: baixa.codigo, estoque }
-        registrar({ codigo: baixa.codigo, estoque })
+        registrar({ codigo: baixa.codigo, estoque, tipo, pontuacao })
         erroQuantidade.value = estoqueInsuficiente(estoque, problema.erro)
       }
       catch (falhaConsulta) {

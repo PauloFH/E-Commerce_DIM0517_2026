@@ -7,6 +7,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -47,6 +49,70 @@ public abstract class ProdutoRepositoryContrato {
         assertThat(anterior.getEstoque()).isEqualTo(100);
         assertThat(repository.buscar(1).orElseThrow().getPreco())
                 .isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void guardaTipoEPontuacaoEOsPreservaNasMovimentacoes() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 50, TipoProduto.DESTAQUE, 10));
+        assertThat(repository.buscar(1).orElseThrow().getTipo()).isEqualTo(TipoProduto.NORMAL);
+        assertThat(repository.buscar(1).orElseThrow().getPontuacao()).isNull();
+        assertThat(repository.buscar(4).orElseThrow().getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
+
+        repository.somarEstoque(4, 5);
+        repository.subtrairEstoque(4, 5);
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
+        var baixado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(4, 10));
+
+        assertThat(baixado.produtos().get(4).getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(baixado.produtos().get(4).getPontuacao()).isEqualTo(11);
+        var depois = repository.buscar(4).orElseThrow();
+        assertThat(depois.getEstoque()).isEqualTo(40);
+        assertThat(depois.getTipo()).isEqualTo(TipoProduto.DESTAQUE);
+        assertThat(depois.getPontuacao()).isEqualTo(11);
+    }
+
+    @Test
+    void baixaSomaUmPontoACadaDezUnidadesSoAoDestaque() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 200, TipoProduto.DESTAQUE, 10));
+
+        var resultado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(1, 54, 4, 54));
+
+        assertThat(resultado.produtos().get(4).getPontuacao()).isEqualTo(15);
+        assertThat(resultado.produtos().get(1).getPontuacao()).isNull();
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(15);
+        assertThat(repository.buscar(1).orElseThrow().getPontuacao()).isNull();
+
+        repository.baixarEstoque(Map.of(4, 9));
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(15);
+        repository.baixarEstoque(Map.of(4, 11));
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(16);
+    }
+
+    @Test
+    void baixaRecusadaNaoMudaAPontuacao() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, 10));
+        Map<Integer, Integer> quantidades = new LinkedHashMap<>();
+        quantidades.put(4, 50);
+        quantidades.put(1, 101);
+
+        assertThat(repository.baixarEstoque(quantidades))
+                .isEqualTo(new ResultadoBaixa.EstoqueInsuficiente(1, 100));
+        assertThat(repository.baixarEstoque(Map.of(4, 50, 99, 1)))
+                .isEqualTo(new ResultadoBaixa.ProdutoInexistente(99));
+
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(10);
+        assertThat(repository.buscar(4).orElseThrow().getEstoque()).isEqualTo(100);
+    }
+
+    @Test
+    void pontuacaoSaturaEmVezDeEstourar() {
+        repository.inserir(
+                new Produto(4, BigDecimal.ONE, 100, TipoProduto.DESTAQUE, Integer.MAX_VALUE - 2));
+
+        repository.baixarEstoque(Map.of(4, 50));
+
+        assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(Integer.MAX_VALUE);
     }
 
     @Test
@@ -187,6 +253,45 @@ public abstract class ProdutoRepositoryContrato {
             }
         }
         assertEstoques(100, 100);
+    }
+
+    @Test
+    @Timeout(15)
+    void baixasESaidasConcorrentesDeDestaqueSomamExatamenteAPontuacao() throws Exception {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 100_000, TipoProduto.DESTAQUE, 10));
+        AtomicLong pontos = new AtomicLong(10);
+        AtomicLong unidades = new AtomicLong(100_000);
+        CountDownLatch inicio = new CountDownLatch(1);
+        List<Callable<Void>> tarefas = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int deslocamento = i;
+            tarefas.add(() -> {
+                inicio.await();
+                for (int j = 1; j <= 100; j++) {
+                    int quantidade = (j * 7 + deslocamento) % 37 + 1;
+                    if (j % 4 == 0) {
+                        repository.subtrairEstoque(4, quantidade);
+                    } else {
+                        repository.baixarEstoque(Map.of(4, quantidade));
+                        pontos.addAndGet(Produto.pontosDaVenda(quantidade));
+                    }
+                    unidades.addAndGet(-quantidade);
+                }
+                return null;
+            });
+        }
+
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            var resultados = tarefas.stream().map(executor::submit).toList();
+            inicio.countDown();
+            for (var resultado : resultados) {
+                resultado.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        var produto = repository.buscar(4).orElseThrow();
+        assertThat(produto.getEstoque()).isEqualTo(unidades.intValue());
+        assertThat(produto.getPontuacao()).isEqualTo(pontos.intValue());
     }
 
     @Test

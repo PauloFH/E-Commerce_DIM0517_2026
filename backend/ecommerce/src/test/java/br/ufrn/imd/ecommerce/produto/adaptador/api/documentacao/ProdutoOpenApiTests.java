@@ -77,7 +77,7 @@ class ProdutoOpenApiTests {
                 .andExpect(
                         jsonPath(
                                         "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].schema['$ref']")
-                                .value("#/components/schemas/EstoqueDto"))
+                                .value("#/components/schemas/EstoqueMovimentadoDto"))
                 .andExpect(
                         jsonPath(
                                         "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].example.estoque")
@@ -102,7 +102,25 @@ class ProdutoOpenApiTests {
                 .andExpect(
                         jsonPath("$.components.schemas.ProdutoDto.properties.estoque.type")
                                 .value("integer"))
-                .andExpect(jsonPath("$.components.schemas.EstoqueDto.properties.*", hasSize(2)))
+                .andExpect(jsonPath("$.components.schemas.EstoqueDto.properties.*", hasSize(4)))
+                .andExpect(
+                        jsonPath("$.components.schemas.EstoqueDto.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath("$.components.schemas.ProdutoDto.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath(
+                                        "$.components.schemas.ItemVendidoResponse.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath(
+                                        "$.components.schemas.CadastrarProdutoRequest.properties.tipo.default")
+                                .value("NORMAL"))
+                .andExpect(
+                        jsonPath(
+                                "$.components.schemas.EstoqueMovimentadoDto.properties.*",
+                                hasSize(2)))
                 .andExpect(
                         jsonPath("$.components.schemas.EstoqueDto.properties.codigo.type")
                                 .value("integer"))
