@@ -57,6 +57,7 @@
     "emEstoque": "Em estoque",
     "ultimas": "Última unidade | Últimas {n} unidades",
     "esgotado": "Esgotado",
+    "importado": "Importado",
     "destaque": "Destaque",
     "novo": "Novo"
   },
@@ -104,7 +105,8 @@
   "painelProdutos": {
     "seo": "Seus produtos",
     "titulo": "Seus produtos",
-    "aviso": "Produtos Destaque começam com 10 pontos e ganham 1 ponto a cada 10 unidades vendidas.",
+    "aviso": "Produtos importados podem ter o preço reajustado por uma taxa percentual, todos de uma vez, no painel abaixo da tabela.",
+    "avisoCelular": "Produtos importados podem ter o preço reajustado por uma taxa percentual, no painel abaixo da lista.",
     "tabela": "Produtos que você consultou ou cadastrou neste navegador",
     "codigo": "Código",
     "preco": "Preço",
@@ -123,6 +125,26 @@
     "desconhecido": "—",
     "situacaoDesconhecida": "Não consultado",
     "vazio": "Nenhum produto por aqui ainda. Cadastre um produto ou consulte um código para ele aparecer nesta lista."
+  },
+  "reajusteImportados": {
+    "titulo": "Reajuste de preço dos importados",
+    "descricao": "Aplica uma taxa percentual ao preço de todos os produtos importados. Produtos normais e destaques não mudam.",
+    "taxa": "Taxa de reajuste (%)",
+    "exemplo": "Ex.: 10,5",
+    "revisar": "Revisar reajuste",
+    "codigo": "Código",
+    "precoAtual": "Preço atual",
+    "precoAnterior": "Preço anterior",
+    "novoPreco": "Novo preço",
+    "atencao": "O reajuste de {taxa} muda o preço de {n} produto importado. | O reajuste de {taxa} muda o preço dos {n} produtos importados de uma vez.",
+    "sucesso": "Reajuste de {taxa} aplicado a {n} produto importado. | Reajuste de {taxa} aplicado a {n} produtos importados.",
+    "aplicar": "Aplicar reajuste de {taxa}",
+    "cancelar": "Cancelar",
+    "taxaInvalida": "Informe uma taxa maior que zero.",
+    "limitePreco": "O reajuste ultrapassa o preço máximo permitido.",
+    "vazio": "Nenhum produto importado cadastrado. Cadastre um produto do tipo Importado para usar o reajuste.",
+    "tentarNovamente": "Tentar novamente",
+    "aplicacaoIncerta": "Não foi possível confirmar a aplicação do reajuste. Consulte os preços vigentes em uma nova revisão antes de tentar aplicar novamente."
   },
   "paginas": {
     "produto": {
@@ -191,6 +213,8 @@
       "tipoNormalTexto": "Produto comum, sem pontuação.",
       "tipoDestaque": "Destaque",
       "tipoDestaqueTexto": "Começa com 10 pontos e ganha 1 a cada 10 unidades vendidas.",
+      "tipoImportado": "Importado",
+      "tipoImportadoTexto": "O preço pode ser reajustado por uma taxa percentual.",
       "cadastrar": "Cadastrar produto",
       "previa": "Prévia na loja",
       "previaTexto": "Assim o produto aparece na vitrine.",
