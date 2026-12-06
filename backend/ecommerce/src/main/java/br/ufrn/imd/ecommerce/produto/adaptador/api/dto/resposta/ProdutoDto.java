@@ -10,8 +10,8 @@ import java.math.BigDecimal;
  * @param codigo identificador
  * @param preco preço em reais
  * @param estoque unidades disponíveis
- * @param tipo NORMAL ou DESTAQUE
- * @param pontuacao pontos de popularidade; nulo para NORMAL
+ * @param tipo NORMAL, DESTAQUE ou IMPORTADO
+ * @param pontuacao pontos de popularidade; nulo para NORMAL e IMPORTADO
  */
 public record ProdutoDto(
         Integer codigo,
