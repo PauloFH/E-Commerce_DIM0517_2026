@@ -7,6 +7,7 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.ReajustePreco;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -113,6 +114,57 @@ public abstract class ProdutoRepositoryContrato {
         repository.baixarEstoque(Map.of(4, 50));
 
         assertThat(repository.buscar(4).orElseThrow().getPontuacao()).isEqualTo(Integer.MAX_VALUE);
+    }
+
+    @Test
+    void reajustaEmOrdemSomenteImportadosInclusiveSemEstoque() {
+        repository.inserir(new Produto(9, new BigDecimal("0.25"), 0, TipoProduto.IMPORTADO, null));
+        repository.inserir(
+                new Produto(5, new BigDecimal("200.00"), 7, TipoProduto.IMPORTADO, null));
+        repository.inserir(new Produto(3, BigDecimal.TEN, 10, TipoProduto.DESTAQUE, 10));
+
+        assertThat(repository.listarImportados())
+                .extracting(Produto::getCodigo)
+                .containsExactly(5, 9);
+        assertThat(repository.reajustarImportados(new BigDecimal("10.5")))
+                .containsExactly(
+                        new ReajustePreco(5, new BigDecimal("200.00"), new BigDecimal("221.00")),
+                        new ReajustePreco(9, new BigDecimal("0.25"), new BigDecimal("0.28")));
+
+        var importado = repository.buscar(5).orElseThrow();
+        assertThat(importado.getPreco()).isEqualByComparingTo("221.00");
+        assertThat(importado.getEstoque()).isEqualTo(7);
+        assertThat(importado.getTipo()).isEqualTo(TipoProduto.IMPORTADO);
+        assertThat(importado.getPontuacao()).isNull();
+        assertThat(repository.buscar(1).orElseThrow().getPreco()).isEqualByComparingTo("1.00");
+        var destaque = repository.buscar(3).orElseThrow();
+        assertThat(destaque.getPreco()).isEqualByComparingTo("10.00");
+        assertThat(destaque.getPontuacao()).isEqualTo(10);
+
+        var baixado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(5, 1));
+        assertThat(baixado.produtos().get(5).getPreco()).isEqualByComparingTo("221.00");
+        assertThat(baixado.produtos().get(5).getPontuacao()).isNull();
+    }
+
+    @Test
+    void rejeitaOLoteCompletoQuandoUmPrecoEstoura() {
+        repository.inserir(new Produto(4, BigDecimal.ONE, 1, TipoProduto.IMPORTADO, null));
+        repository.inserir(
+                new Produto(5, new BigDecimal("9999999999.99"), 1, TipoProduto.IMPORTADO, null));
+
+        assertThatThrownBy(() -> repository.reajustarImportados(BigDecimal.ONE))
+                .isInstanceOf(ArithmeticException.class);
+
+        assertThat(repository.buscar(4).orElseThrow().getPreco()).isEqualByComparingTo("1.00");
+        assertThat(repository.buscar(5).orElseThrow().getPreco())
+                .isEqualByComparingTo("9999999999.99");
+    }
+
+    @Test
+    void reajusteVazioNaoAlteraOutrosProdutos() {
+        assertThat(repository.listarImportados()).isEmpty();
+        assertThat(repository.reajustarImportados(BigDecimal.TEN)).isEmpty();
+        assertThat(repository.buscar(1).orElseThrow().getPreco()).isEqualByComparingTo("1.00");
     }
 
     @Test

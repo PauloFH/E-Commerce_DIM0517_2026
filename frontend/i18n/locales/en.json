@@ -57,6 +57,7 @@
     "emEstoque": "In stock",
     "ultimas": "Last unit | Last {n} units",
     "esgotado": "Out of stock",
+    "importado": "Imported",
     "destaque": "Featured",
     "novo": "New"
   },
@@ -104,7 +105,8 @@
   "painelProdutos": {
     "seo": "Your products",
     "titulo": "Your products",
-    "aviso": "Featured products start with 10 points and earn 1 point for every 10 units sold.",
+    "aviso": "You can adjust all imported product prices by a percentage rate in the panel below the table.",
+    "avisoCelular": "You can adjust imported product prices by a percentage rate in the panel below the list.",
     "tabela": "Products you looked up or registered in this browser",
     "codigo": "Code",
     "preco": "Price",
@@ -123,6 +125,26 @@
     "desconhecido": "—",
     "situacaoDesconhecida": "Not checked",
     "vazio": "No products here yet. Register a product or look up a code and it will show up in this list."
+  },
+  "reajusteImportados": {
+    "titulo": "Imported product price adjustment",
+    "descricao": "Applies a percentage rate to all imported product prices. Standard and featured products are unaffected.",
+    "taxa": "Adjustment rate (%)",
+    "exemplo": "E.g. 10.5",
+    "revisar": "Review adjustment",
+    "codigo": "Code",
+    "precoAtual": "Current price",
+    "precoAnterior": "Previous price",
+    "novoPreco": "New price",
+    "atencao": "A {taxa} adjustment changes the price of {n} imported product. | A {taxa} adjustment changes the prices of all {n} imported products at once.",
+    "sucesso": "A {taxa} adjustment was applied to {n} imported product. | A {taxa} adjustment was applied to {n} imported products.",
+    "aplicar": "Apply {taxa} adjustment",
+    "cancelar": "Cancel",
+    "taxaInvalida": "Enter a rate greater than zero.",
+    "limitePreco": "The adjustment exceeds the maximum allowed price.",
+    "vazio": "There are no imported products. Register an imported product to use this adjustment.",
+    "tentarNovamente": "Try again",
+    "aplicacaoIncerta": "We could not confirm the adjustment. Review the current prices before applying it again."
   },
   "paginas": {
     "produto": {
@@ -191,6 +213,8 @@
       "tipoNormalTexto": "Regular product, no points.",
       "tipoDestaque": "Featured",
       "tipoDestaqueTexto": "Starts with 10 points and earns 1 for every 10 units sold.",
+      "tipoImportado": "Imported",
+      "tipoImportadoTexto": "The price can be adjusted by a percentage rate.",
       "cadastrar": "Create product",
       "previa": "Store preview",
       "previaTexto": "This is how the product shows up in the store.",

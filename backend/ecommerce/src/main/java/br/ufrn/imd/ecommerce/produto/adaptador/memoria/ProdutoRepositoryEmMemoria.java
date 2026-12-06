@@ -4,9 +4,14 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.ReajustePreco;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
+import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -31,6 +36,37 @@ public final class ProdutoRepositoryEmMemoria implements ProdutoRepository {
     @Override
     public synchronized boolean inserir(Produto produto) {
         return produtos.putIfAbsent(produto.getCodigo(), produto) == null;
+    }
+
+    @Override
+    public synchronized List<Produto> listarImportados() {
+        return produtos.values().stream()
+                .filter(produto -> produto.getTipo() == TipoProduto.IMPORTADO)
+                .sorted(Comparator.comparing(Produto::getCodigo))
+                .toList();
+    }
+
+    /** {@inheritDoc} Calcula o lote completo antes da primeira escrita. */
+    @Override
+    public synchronized List<ReajustePreco> reajustarImportados(BigDecimal taxa) {
+        List<ReajustePreco> reajustes =
+                listarImportados().stream()
+                        .map(produto -> ReajustePreco.calcular(produto, taxa))
+                        .toList();
+
+        for (ReajustePreco reajuste : reajustes) {
+            Produto atual = produtos.get(reajuste.codigo());
+            produtos.put(
+                    atual.getCodigo(),
+                    new Produto(
+                            atual.getCodigo(),
+                            reajuste.preco(),
+                            atual.getEstoque(),
+                            atual.getTipo(),
+                            atual.getPontuacao()));
+        }
+
+        return reajustes;
     }
 
     /** {@inheritDoc} Substitui o produto somente após calcular o novo estoque. */

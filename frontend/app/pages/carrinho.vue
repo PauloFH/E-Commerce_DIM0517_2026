@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProblemDetail, Venda } from '~/utils/api'
+import type { ProblemDetail, TipoProduto, Venda } from '~/utils/api'
 import { classificarErroVenda, estimarTotal } from '~/utils/venda'
 import type { ErroVenda } from '~/utils/venda'
 
@@ -89,8 +89,15 @@ async function finalizar() {
     }
     return
   }
-  // a venda só traz a pontuação: null é Normal
-  for (const { codigo, estoque, pontuacao } of venda.itens) registrar({ codigo, estoque, tipo: pontuacao === null ? 'NORMAL' : 'DESTAQUE', pontuacao })
+  for (const { codigo, estoque, pontuacao } of venda.itens) {
+    const conhecido = produtos.value.find(produto => produto.codigo === codigo)
+    let tipo: TipoProduto = pontuacao === null ? 'NORMAL' : 'DESTAQUE'
+
+    if (pontuacao === null && conhecido?.tipo === 'IMPORTADO') {
+      tipo = 'IMPORTADO'
+    }
+    registrar({ codigo, estoque, tipo, pontuacao })
+  }
   guardar(venda)
   esvaziar()
   await navigateTo('/pedido/confirmado')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ tipo: 'em-estoque' | 'ultimas' | 'esgotado' | 'novo' | 'destaque' }>()
+defineProps<{ tipo: 'em-estoque' | 'ultimas' | 'esgotado' | 'novo' | 'destaque' | 'importado' }>()
 </script>
 
 <template>
@@ -26,5 +26,10 @@ defineProps<{ tipo: 'em-estoque' | 'ultimas' | 'esgotado' | 'novo' | 'destaque' 
 .ultimas { background: var(--color-bg-warning); color: var(--color-text-warning); }
 .esgotado { background: var(--color-bg-danger); color: var(--color-text-danger-strong); }
 .destaque { background: var(--color-bg-info); color: var(--color-text-brand); }
+.importado {
+  padding: 4px 12px;
+  background: var(--color-bg-inverse);
+  color: var(--color-text-on-brand);
+}
 .novo { background: var(--color-bg-accent); color: var(--color-text-on-accent); }
 </style>

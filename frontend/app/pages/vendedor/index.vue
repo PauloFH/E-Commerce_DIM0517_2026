@@ -44,7 +44,8 @@ const rotuloSelo = (estoque?: number) => {
     </div>
 
     <KAlert tipo="info">
-      {{ t('painelProdutos.aviso') }}
+      <span class="aviso-tabela">{{ t('painelProdutos.aviso') }}</span>
+      <span class="aviso-cards">{{ t('painelProdutos.avisoCelular') }}</span>
     </KAlert>
 
     <div class="tabela-caixa">
@@ -147,7 +148,7 @@ const rotuloSelo = (estoque?: number) => {
             </td>
             <td
               class="tipo"
-              :class="{ 'com-destaque': p.tipo === 'DESTAQUE' }"
+              :class="{ 'com-selo-tipo': p.tipo === 'DESTAQUE' || p.tipo === 'IMPORTADO' }"
               role="cell"
               :data-rotulo="t('painelProdutos.tipo')"
             >
@@ -156,6 +157,12 @@ const rotuloSelo = (estoque?: number) => {
                 tipo="destaque"
               >
                 {{ t('selo.destaque') }}
+              </KBadge>
+              <KBadge
+                v-else-if="p.tipo === 'IMPORTADO'"
+                tipo="importado"
+              >
+                {{ t('selo.importado') }}
               </KBadge>
               <span
                 v-else
@@ -216,6 +223,8 @@ const rotuloSelo = (estoque?: number) => {
         </tbody>
       </table>
     </div>
+
+    <PainelReajusteImportados />
   </div>
 </template>
 
@@ -253,12 +262,16 @@ tbody tr:last-child > * { border-bottom: 0; }
 thead th { background: var(--color-bg-page); }
 .numero { font-variant-numeric: tabular-nums; }
 .secundario { color: var(--color-text-secondary); }
-.pontos-card { display: none; }
+.pontos-card,
+.aviso-cards { display: none; }
 .acoes { white-space: nowrap; }
 .vazio { padding: var(--spacing-8) var(--spacing-4); text-align: center; color: var(--color-text-secondary); }
 
 /* no celular cada linha da tabela vira um card, sem repetir o markup */
 @media (max-width: 767px) {
+  .aviso-tabela { display: none; }
+  .aviso-cards { display: inline; }
+
   .tabela-caixa {
     overflow: visible;
     border: 0;
@@ -293,7 +306,7 @@ thead th { background: var(--color-bg-page); }
   th,
   td { display: block; padding: 0; border: 0; }
 
-  /* a ordem fixa a posição de cada célula; Tipo e Pontos só ocupam espaço no Destaque */
+  /* Os cards só reservam a linha do tipo para produtos com selo. */
   .codigo { order: 1; }
   .situacao { order: 2; }
   .tipo { order: 3; }
@@ -301,8 +314,8 @@ thead th { background: var(--color-bg-page); }
   .estoque { order: 5; }
   .acoes { order: 6; }
   .pontos { display: none; }
-  .tipo:not(.com-destaque) { display: none; }
-  .tipo.com-destaque {
+  .tipo:not(.com-selo-tipo) { display: none; }
+  .tipo.com-selo-tipo {
     display: flex;
     grid-column: 1 / -1;
     align-items: center;

@@ -5,7 +5,9 @@ public enum TipoProduto {
     /** Produto comum, sem pontuação. */
     NORMAL(null),
     /** Produto com pontuação inteira de popularidade, que começa em 10. */
-    DESTAQUE(10);
+    DESTAQUE(10),
+    /** Produto sem pontuação, sujeito ao reajuste em lote. */
+    IMPORTADO(null);
 
     private final Integer pontuacaoInicial;
 

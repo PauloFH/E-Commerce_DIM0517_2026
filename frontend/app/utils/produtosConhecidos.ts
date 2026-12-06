@@ -22,7 +22,7 @@ export interface ProdutoParcial {
 export type MapaProdutos = Record<string, ProdutoConhecido>
 
 const inteiroPositivo = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0
-const tipoValido = (v: unknown): v is TipoProduto => v === 'NORMAL' || v === 'DESTAQUE'
+const tipoValido = (v: unknown): v is TipoProduto => v === 'NORMAL' || v === 'DESTAQUE' || v === 'IMPORTADO'
 const numeroValido = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
 
 // mescla sem apagar campos já conhecidos e marca o produto como visto agora
@@ -61,7 +61,7 @@ export function lerProdutosDoStorage(json: string | null | undefined): MapaProdu
       // a saída pode deixar o estoque negativo, e ele precisa continuar como esgotado depois de recarregar
       if (Number.isInteger(d.estoque)) p.estoque = d.estoque as number
       if (tipoValido(d.tipo)) p.tipo = d.tipo
-      if (p.tipo !== 'NORMAL' && Number.isInteger(d.pontuacao) && (d.pontuacao as number) >= 0) p.pontuacao = d.pontuacao as number
+      if (p.tipo !== 'NORMAL' && p.tipo !== 'IMPORTADO' && Number.isInteger(d.pontuacao) && (d.pontuacao as number) >= 0) p.pontuacao = d.pontuacao as number
       mapa[p.codigo] = p
     }
     return mapa
