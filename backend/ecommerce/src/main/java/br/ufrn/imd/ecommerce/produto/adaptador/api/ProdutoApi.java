@@ -28,14 +28,14 @@ public interface ProdutoApi {
     /**
      * Cadastra com estoque zero, sem sobrescrever códigos existentes.
      *
-     * @param request código positivo e preço positivo em reais, ambos obrigatórios
+     * @param request código positivo e preço não negativo em reais, ambos obrigatórios
      * @return 201 com código, preço e estoque zero do produto criado; 400 se inválido ou 409 se
      *     duplicado
      */
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço positivo em reais, ambos obrigatórios. O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
