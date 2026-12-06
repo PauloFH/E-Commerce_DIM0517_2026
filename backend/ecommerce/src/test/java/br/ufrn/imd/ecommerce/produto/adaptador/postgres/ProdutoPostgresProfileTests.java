@@ -2,6 +2,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.postgres;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,8 +12,6 @@ import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
 import java.math.BigDecimal;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,7 +40,7 @@ class ProdutoPostgresProfileTests {
     @Test
     void profilePostgresMigraOBancoEUsaOAdaptadorPostgres() {
         assertThat(repository).isInstanceOf(ProdutoRepositoryPostgres.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
         assertThat(repository.inserir(new Produto(900_001, new BigDecimal("59.90"), 0))).isTrue();
         assertThat(repository.buscar(900_001).orElseThrow().getPreco())
                 .isEqualByComparingTo("59.90");
@@ -67,10 +66,20 @@ class ProdutoPostgresProfileTests {
         assertThat(repository.buscar(codigo).orElseThrow().getEstoque()).isEqualTo(5);
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void tabelaRecusaPrecoNaoPositivo(int preco) {
-        var produto = new Produto(900_003, BigDecimal.valueOf(preco), -5);
+    @Test
+    void cadastroPersistePrecoZeroNoPostgres() throws Exception {
+        int codigo = 900_003;
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"codigo\":" + codigo + ",\"preco\":0}"))
+                .andExpect(status().isCreated());
+        assertThat(repository.buscar(codigo).orElseThrow().getPreco()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void tabelaRecusaPrecoNegativo() {
+        var produto = new Produto(900_004, new BigDecimal("-0.01"), 0);
         assertThatThrownBy(() -> repository.inserir(produto))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("produto_preco_check");

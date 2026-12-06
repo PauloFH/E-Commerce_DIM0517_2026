@@ -28,9 +28,14 @@ describe('centavosDe', () => {
     expect(centavosDe('0,05')).toBe(5)
   })
 
-  it('vazio ou sem dígitos é zero', () => {
-    expect(centavosDe('')).toBe(0)
-    expect(centavosDe('R$ ')).toBe(0)
+  it('distingue campo vazio ou sem dígitos de zero explícito', () => {
+    expect(centavosDe('')).toBeNull()
+    expect(centavosDe('R$ ')).toBeNull()
+    expect(centavosDe('R$ 0,00')).toBe(0)
+  })
+
+  it.each(['-', '-0', '-100', 'R$ −1,00'])('preserva o sinal negativo em "%s"', (texto) => {
+    expect(centavosDe(texto)).toBe('negativo')
   })
 
   it('não reduz um valor acima do limite', () => {
@@ -39,9 +44,15 @@ describe('centavosDe', () => {
 })
 
 describe('validarPreco', () => {
-  it('exige preço maior que zero', () => {
+  it('aceita preço zero e exige preenchimento', () => {
     expect(validarPreco(1)).toBeNull()
-    expect(validarPreco(0)).toBe('obrigatorio')
+    expect(validarPreco(0)).toBeNull()
+    expect(validarPreco(null)).toBe('obrigatorio')
+  })
+
+  it('recusa preço negativo', () => {
+    expect(validarPreco(-1)).toBe('negativo')
+    expect(validarPreco('negativo')).toBe('negativo')
   })
 
   it('acusa preço acima de R$ 9.999.999.999,99', () => {
