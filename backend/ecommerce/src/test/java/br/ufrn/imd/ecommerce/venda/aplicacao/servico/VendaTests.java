@@ -36,8 +36,8 @@ class VendaTests {
         assertThat(venda.total()).isEqualTo(new BigDecimal("189.70"));
         assertThat(venda.itens())
                 .containsExactly(
-                        new ItemVendido(123, 2, new BigDecimal("119.80"), 13),
-                        new ItemVendido(456, 1, new BigDecimal("69.90"), 7));
+                        new ItemVendido(123, 2, new BigDecimal("119.80"), 13, null),
+                        new ItemVendido(456, 1, new BigDecimal("69.90"), 7, null));
         assertThat(estoque(123)).isEqualTo(13);
         assertThat(estoque(456)).isEqualTo(7);
     }

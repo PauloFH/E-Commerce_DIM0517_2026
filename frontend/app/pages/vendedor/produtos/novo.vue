@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProblemDetail } from '~/utils/api'
+import type { ProblemDetail, TipoProduto } from '~/utils/api'
 import { centavosDe, validarCodigo, validarPreco } from '~/utils/formularioProduto'
 
 definePageMeta({ layout: 'vendedor' })
@@ -16,8 +16,15 @@ const centavos = ref(0)
 const erroCodigo = ref<Mensagem | null>(null)
 const erroPreco = ref<Mensagem | null>(null)
 const erroGeral = ref<Mensagem | null>(null)
-const criado = ref<number | null>(null)
+const tipo = ref<TipoProduto>('NORMAL')
+const criado = ref<{ codigo: number, pontos: number | null } | null>(null)
 const enviando = ref(false)
+
+const tipoId = useId()
+const opcoesTipo: { valor: TipoProduto, chave: 'tipoNormal' | 'tipoDestaque' }[] = [
+  { valor: 'NORMAL', chave: 'tipoNormal' },
+  { valor: 'DESTAQUE', chave: 'tipoDestaque' },
+]
 
 const precoTexto = computed(() => (centavos.value ? formatarPreco(centavos.value / 100, locale.value) : ''))
 
@@ -70,17 +77,18 @@ async function cadastrar() {
   criado.value = null
   erroGeral.value = null
   if (!validar() || enviando.value) return
-  const enviado = { texto: codigoTexto.value, centavos: centavos.value }
+  const enviado = { texto: codigoTexto.value, centavos: centavos.value, tipo: tipo.value }
   const codigo = Number(enviado.texto.trim())
   enviando.value = true
   try {
-    const produto = await cadastrarProduto(codigo, enviado.centavos / 100)
+    const produto = await cadastrarProduto(codigo, enviado.centavos / 100, enviado.tipo)
     registrar(produto)
-    criado.value = produto.codigo
+    criado.value = { codigo: produto.codigo, pontos: produto.tipo === 'DESTAQUE' ? produto.pontuacao : null }
     // só limpa se o vendedor não começou a digitar o próximo produto durante o envio
-    if (codigoTexto.value === enviado.texto && centavos.value === enviado.centavos) {
+    if (codigoTexto.value === enviado.texto && centavos.value === enviado.centavos && tipo.value === enviado.tipo) {
       codigoTexto.value = ''
       centavos.value = 0
+      tipo.value = 'NORMAL'
     }
   }
   catch (erro) {
@@ -114,10 +122,10 @@ async function cadastrar() {
           tipo="sucesso"
           class="aviso"
         >
-          <span>{{ t('paginas.novoProduto.sucesso', { codigo: criado }) }}</span>
+          <span>{{ criado.pontos !== null ? t('paginas.novoProduto.sucessoDestaque', { codigo: criado.codigo, pontos: criado.pontos }) : t('paginas.novoProduto.sucesso', { codigo: criado.codigo }) }}</span>
           <KButton
             variante="secundario"
-            :to="`/vendedor/estoque?codigo=${criado}`"
+            :to="`/vendedor/estoque?codigo=${criado.codigo}`"
           >
             {{ t('paginas.novoProduto.reporEstoque') }}
           </KButton>
@@ -151,6 +159,35 @@ async function cadastrar() {
             autocomplete="off"
             @input="mascararPreco"
           />
+          <div
+            class="tipo"
+            role="radiogroup"
+            :aria-labelledby="tipoId"
+          >
+            <span
+              :id="tipoId"
+              class="rotulo"
+            >{{ t('paginas.novoProduto.tipo') }}</span>
+            <div class="opcoes">
+              <label
+                v-for="opcao in opcoesTipo"
+                :key="opcao.valor"
+                class="opcao"
+                :class="{ marcada: tipo === opcao.valor }"
+              >
+                <input
+                  v-model="tipo"
+                  type="radio"
+                  name="tipo-produto"
+                  :value="opcao.valor"
+                >
+                <span class="opcao-texto">
+                  <span class="opcao-titulo">{{ t(`paginas.novoProduto.${opcao.chave}`) }}</span>
+                  <span class="caption opcao-descricao">{{ t(`paginas.novoProduto.${opcao.chave}Texto`) }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
           <KButton
             type="submit"
             :disabled="enviando"
@@ -220,12 +257,57 @@ async function cadastrar() {
 
 .enviar { align-self: flex-start; }
 
+.tipo { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.rotulo { font-size: 14px; line-height: 20px; font-weight: 600; }
+.opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
+
+.opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+/* a borda de 2px vem do anel, para o cartão não mudar de tamanho ao marcar */
+.opcao.marcada {
+  border-color: var(--color-border-brand);
+  background: var(--color-bg-info);
+  box-shadow: 0 0 0 1px var(--color-border-brand);
+}
+.opcao:has(:focus-visible) { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+
+.opcao input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  appearance: none;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+.opcao input:checked {
+  border: 5px solid var(--color-bg-brand);
+  background: var(--color-bg-surface);
+}
+.opcao input:focus-visible { outline: none; }
+
+.opcao-texto { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.opcao-titulo { font-weight: 600; }
+.opcao-descricao { color: var(--color-text-secondary); }
+
 .previa { display: flex; flex-direction: column; gap: var(--spacing-2); }
 .cartao { margin-top: var(--spacing-2); }
 
 @media (max-width: 767px) {
   .conteudo { grid-template-columns: 1fr; gap: var(--spacing-8); }
   .enviar { align-self: stretch; }
+  .opcoes { grid-template-columns: 1fr; }
   .aviso { flex-direction: column; align-items: flex-start; }
 }
 </style>

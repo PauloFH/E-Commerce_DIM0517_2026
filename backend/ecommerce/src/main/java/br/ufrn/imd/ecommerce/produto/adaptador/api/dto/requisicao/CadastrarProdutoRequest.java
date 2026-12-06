@@ -1,5 +1,7 @@
 package br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao;
 
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
 /**
@@ -7,5 +9,7 @@ import java.math.BigDecimal;
  *
  * @param codigo identificador positivo obrigatório
  * @param preco preço positivo obrigatório em reais
+ * @param tipo NORMAL ou DESTAQUE; opcional, ausente vale NORMAL
  */
-public record CadastrarProdutoRequest(Integer codigo, BigDecimal preco) {}
+public record CadastrarProdutoRequest(
+        Integer codigo, BigDecimal preco, @Schema(defaultValue = "NORMAL") TipoProduto tipo) {}
