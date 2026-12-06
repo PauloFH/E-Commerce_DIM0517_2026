@@ -31,6 +31,10 @@ describe('visão geral do vendedor', () => {
     expect(primeira.find('.estoque').text()).toBe('15')
     expect(primeira.find('.situacao').text()).toBe('Em estoque')
     expect(primeira.findAll('.acoes a').map(a => a.text())).toEqual(['Repor', 'Dar baixa'])
+    expect(primeira.findAll('.acoes a').map(a => a.attributes('href'))).toEqual([
+      '/vendedor/estoque?codigo=123',
+      '/vendedor/estoque?codigo=123&aba=baixa',
+    ])
     expect(linhas[1]!.find('.situacao').text()).toBe('Esgotado')
   })
 
