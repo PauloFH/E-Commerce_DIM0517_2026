@@ -1,5 +1,6 @@
 package br.ufrn.imd.ecommerce.produto.adaptador.api.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ProdutoApiTests {
     private static final AtomicInteger CODIGOS = new AtomicInteger(1000);
     @Autowired private MockMvc mvc;
+    @Autowired private ProdutoRepository repository;
 
     @Test
     void cadastraConsultaERepoeComContratoHttp() throws Exception {
@@ -149,9 +152,7 @@ class ProdutoApiTests {
                 "{}",
                 "{\"codigo\":null,\"preco\":null}",
                 "{\"codigo\":0,\"preco\":1}",
-                "{\"codigo\":-1,\"preco\":1}",
-                "{\"codigo\":1,\"preco\":0}",
-                "{\"codigo\":1,\"preco\":-1}"
+                "{\"codigo\":-1,\"preco\":1}"
             })
     void validaCadastroNoServico(String corpo) throws Exception {
         mvc.perform(post("/loja/produto").contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -163,9 +164,41 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.erros[0].valor").doesNotExist());
     }
 
+    @Test
+    void precoZeroCadastraProdutoComEstoqueZero() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"codigo\":" + codigo + ",\"preco\":0}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value(codigo))
+                .andExpect(jsonPath("$.preco").value(0))
+                .andExpect(jsonPath("$.estoque").value(0));
+
+        var salvo = repository.buscar(codigo).orElseThrow();
+        assertThat(salvo.getPreco()).isZero();
+        assertThat(salvo.getEstoque()).isZero();
+    }
+
+    @Test
+    void precoNegativoRetorna400SemCadastrar() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"codigo\":" + codigo + ",\"preco\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("preco"))
+                .andExpect(jsonPath("$.erros[0].chave").value("produto.preco.nao.negativo"))
+                .andExpect(
+                        jsonPath("$.erros[0].mensagem")
+                                .value("O preço do produto não pode ser negativo."));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo)).andExpect(status().isNotFound());
+    }
+
     @ParameterizedTest
-    @ValueSource(
-            strings = {"{}", "{\"quantidade\":null}", "{\"quantidade\":0}", "{\"quantidade\":-1}"})
+    @ValueSource(strings = {"{}", "{\"quantidade\":null}"})
     void validaReposicaoNoServico(String corpo) throws Exception {
         mvc.perform(
                         put("/loja/produto/1/entrada")
@@ -293,13 +326,27 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.estoque").value(5));
     }
 
-    @Test
-    void saidaComQuantidadeZeroRetorna400SemAlterar() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void entradaESaidaComQuantidadeInvalidaRetornam400SemAlterar(int quantidade) throws Exception {
         int codigo = CODIGOS.incrementAndGet();
         cadastrar(codigo, 5);
-        saida(codigo, "{\"quantidade\":0}")
+        String corpo = "{\"quantidade\":" + quantidade + "}";
+
+        mvc.perform(
+                        put("/loja/produto/{codigo}/entrada", codigo)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(corpo))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.erros[0].campo").value("quantidade"));
+                .andExpect(jsonPath("$.erros[0].campo").value("quantidade"))
+                .andExpect(jsonPath("$.erros[0].chave").value("produto.quantidade.positiva"));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(jsonPath("$.estoque").value(5));
+
+        saida(codigo, corpo)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("quantidade"))
+                .andExpect(jsonPath("$.erros[0].chave").value("produto.quantidade.positiva"));
         mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
                 .andExpect(jsonPath("$.estoque").value(5));
     }
