@@ -104,7 +104,7 @@ describe('tela Novo produto', () => {
     const tela = await preencher('124', '0,00')
     await tela.find('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(124, 0)
+    expect(cadastrarProduto).toHaveBeenCalledWith(124, 0, 'NORMAL')
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 124 criado com estoque 0.'))
     expect(tela.findAll('input')[1]!.element.value).toBe('')
   })
