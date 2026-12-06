@@ -26,12 +26,14 @@ class VendaMapperTests {
                 mapper.paraResposta(
                         new ResultadoVenda(
                                 new BigDecimal("9.90"),
-                                List.of(new ItemVendido(1, 2, new BigDecimal("9.90"), 5))));
+                                List.of(new ItemVendido(1, 2, new BigDecimal("9.90"), 5, null))));
         assertThat(resposta)
                 .isEqualTo(
                         new VendaResponse(
                                 new BigDecimal("9.90"),
-                                List.of(new ItemVendidoResponse(1, 2, new BigDecimal("9.90"), 5))));
+                                List.of(
+                                        new ItemVendidoResponse(
+                                                1, 2, new BigDecimal("9.90"), 5, null))));
     }
 
     @Test

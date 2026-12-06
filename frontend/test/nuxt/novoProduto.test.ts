@@ -110,15 +110,39 @@ describe('tela Novo produto', () => {
   })
 
   it('no sucesso guarda o produto, limpa o formulário e oferece repor estoque', async () => {
-    cadastrarProduto.mockResolvedValue({ codigo: 321, preco: 59.9, estoque: 0 })
+    cadastrarProduto.mockResolvedValue({ codigo: 321, preco: 59.9, estoque: 0, tipo: 'NORMAL', pontuacao: null })
     const tela = await preencher('321', '5990')
     await tela.find('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(321, 59.9)
+    expect(cadastrarProduto).toHaveBeenCalledWith(321, 59.9, 'NORMAL')
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 321 criado com estoque 0.'))
     expect(tela.find('a[href="/vendedor/estoque?codigo=321"]').exists()).toBe(true)
     expect(tela.findAll('input')[0]!.element.value).toBe('')
     expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 321))
       .toMatchObject({ codigo: 321, preco: 59.9, estoque: 0 })
+  })
+
+  it('mostra os dois tipos num radiogroup com Normal marcado', async () => {
+    const tela = await mountSuspended(NovoProduto)
+    const grupo = tela.find('[role="radiogroup"]')
+
+    expect(grupo.text()).toContain('Tipo do produto')
+    expect(grupo.text()).toContain('Produto comum, sem pontuação.')
+    expect(grupo.text()).toContain('Começa com 10 pontos e ganha 1 a cada 10 unidades vendidas.')
+    const radios = grupo.findAll('input[type="radio"]')
+    expect(radios.map(r => (r.element as HTMLInputElement).checked)).toEqual([true, false])
+  })
+
+  it('envia o tipo Destaque, avisa os pontos iniciais e volta para Normal', async () => {
+    cadastrarProduto.mockResolvedValue({ codigo: 123, preco: 59.9, estoque: 0, tipo: 'DESTAQUE', pontuacao: 10 })
+    const tela = await preencher('123', '5990')
+    await tela.findAll('input[type="radio"]')[1]!.setValue(true)
+    await tela.find('form').trigger('submit')
+
+    expect(cadastrarProduto).toHaveBeenCalledWith(123, 59.9, 'DESTAQUE')
+    await vi.waitFor(() => expect(tela.text()).toContain('Produto 123 criado como Destaque, com estoque 0 e 10 pontos de popularidade.'))
+    expect((tela.findAll('input[type="radio"]')[0]!.element as HTMLInputElement).checked).toBe(true)
+    expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 123))
+      .toMatchObject({ tipo: 'DESTAQUE', pontuacao: 10 })
   })
 })

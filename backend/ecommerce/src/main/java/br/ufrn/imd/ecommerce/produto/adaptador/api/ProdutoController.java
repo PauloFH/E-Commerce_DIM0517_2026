@@ -3,6 +3,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.api;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.ProdutoDto;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.mapper.ProdutoMapper;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
@@ -48,7 +49,8 @@ public class ProdutoController implements ProdutoApi {
     /** {@inheritDoc} */
     @Override
     @Transactional
-    public ResponseEntity<EstoqueDto> entrada(Integer codigo, MovimentoEstoqueRequest request) {
+    public ResponseEntity<EstoqueMovimentadoDto> entrada(
+            Integer codigo, MovimentoEstoqueRequest request) {
         exigirCorpo(request);
         Integer estoque = service.entrada(mapper.paraMovimento(codigo, request));
         return ResponseEntity.ok(mapper.paraEstoque(codigo, estoque));
@@ -57,7 +59,8 @@ public class ProdutoController implements ProdutoApi {
     /** {@inheritDoc} */
     @Override
     @Transactional
-    public ResponseEntity<EstoqueDto> saida(Integer codigo, MovimentoEstoqueRequest request) {
+    public ResponseEntity<EstoqueMovimentadoDto> saida(
+            Integer codigo, MovimentoEstoqueRequest request) {
         exigirCorpo(request);
         Integer estoque = service.saida(mapper.paraMovimento(codigo, request));
         return ResponseEntity.ok(mapper.paraEstoque(codigo, estoque));

@@ -2,6 +2,7 @@ package br.ufrn.imd.ecommerce.produto.adaptador.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -37,8 +38,10 @@ class ProdutoApiTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.codigo").value(codigo))
                 .andExpect(jsonPath("$.preco").doesNotExist())
-                .andExpect(jsonPath("$.*", hasSize(2)))
-                .andExpect(jsonPath("$.estoque").value(15));
+                .andExpect(jsonPath("$.*", hasSize(4)))
+                .andExpect(jsonPath("$.estoque").value(15))
+                .andExpect(jsonPath("$.tipo").value("NORMAL"))
+                .andExpect(jsonPath("$.pontuacao").value(nullValue()));
         mvc.perform(
                         put("/loja/produto/{codigo}/entrada", codigo)
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -49,6 +52,56 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.*", hasSize(2)));
         mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
                 .andExpect(jsonPath("$.estoque").value(25));
+    }
+
+    @Test
+    void cadastraDestaqueComDezPontos() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":"
+                                                + codigo
+                                                + ",\"preco\":59.90,\"tipo\":\"DESTAQUE\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipo").value("DESTAQUE"))
+                .andExpect(jsonPath("$.pontuacao").value(10));
+    }
+
+    @Test
+    void consultaDeDestaqueTrazTipoEPontuacao() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":"
+                                                + codigo
+                                                + ",\"preco\":59.90,\"tipo\":\"DESTAQUE\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("DESTAQUE"))
+                .andExpect(jsonPath("$.pontuacao").value(10))
+                .andExpect(jsonPath("$.*", hasSize(4)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"XYZ\"", "\"destaque\"", "1", "\"1\"", "\"0\"", "true", "\"\""})
+    void tipoDesconhecidoRetorna400(String valor) throws Exception {
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":"
+                                                + CODIGOS.incrementAndGet()
+                                                + ",\"preco\":59.90,\"tipo\":"
+                                                + valor
+                                                + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigoErro").value("requisicao.json.invalido"));
     }
 
     @Test
@@ -393,7 +446,9 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.codigo").value(codigo))
                 .andExpect(jsonPath("$.preco").value(59.90))
                 .andExpect(jsonPath("$.estoque").value(0))
-                .andExpect(jsonPath("$.*", hasSize(3)));
+                .andExpect(jsonPath("$.tipo").value("NORMAL"))
+                .andExpect(jsonPath("$.pontuacao").value(nullValue()))
+                .andExpect(jsonPath("$.*", hasSize(5)));
 
         if (estoque > 0) {
             mvc.perform(

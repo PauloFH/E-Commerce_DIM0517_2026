@@ -10,8 +10,8 @@ mockNuxtImport('navigateTo', () => navegar)
 const venda = {
   total: 189.7,
   itens: [
-    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13 },
-    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 7 },
+    { codigo: 123, quantidade: 2, subtotal: 119.8, estoque: 13, pontuacao: null },
+    { codigo: 456, quantidade: 1, subtotal: 69.9, estoque: 7, pontuacao: null },
   ],
 }
 
@@ -75,6 +75,7 @@ describe('página do carrinho', () => {
 
     expect(pagina.find('h1').text()).toBe('Carrinho')
     expect(pagina.find('h2').text()).toBe('Seu carrinho está vazio')
+    expect(pagina.text().split('Seu carrinho está vazio')).toHaveLength(2)
     expect(pagina.find('section a[href="/"]').text()).toBe('Ver produtos')
     expect(pagina.find('aside').exists()).toBe(false)
   })
@@ -113,6 +114,48 @@ describe('página do carrinho', () => {
     expect(useProdutosConhecidos().produtos.value.map(p => [p.codigo, p.estoque]).sort()).toEqual([[123, 13], [456, 7]])
     expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 123)!.preco).toBe(59.9)
     expect(navegar).toHaveBeenCalledWith('/pedido/confirmado')
+  })
+
+  it('depois da venda registra a pontuação devolvida pela API e não guarda o null do Normal', async () => {
+    useProdutosConhecidos().registrar({ codigo: 123, tipo: 'DESTAQUE', pontuacao: 10 })
+    useProdutosConhecidos().registrar({ codigo: 456, preco: 69.9, tipo: 'NORMAL', pontuacao: null })
+    registrarVenda.mockResolvedValue({
+      total: 1000,
+      itens: [
+        { codigo: 123, quantidade: 54, subtotal: 900, estoque: 3, pontuacao: 15 },
+        { codigo: 456, quantidade: 54, subtotal: 100, estoque: 7, pontuacao: null },
+      ],
+    })
+    const pagina = await abrir()
+
+    await botao(pagina, 'Finalizar compra').trigger('click')
+    await flushPromises()
+
+    const produtos = useProdutosConhecidos().produtos.value
+    expect(produtos.find(p => p.codigo === 123)).toMatchObject({ tipo: 'DESTAQUE', pontuacao: 15, estoque: 3 })
+    expect(produtos.find(p => p.codigo === 456)!.pontuacao).toBeUndefined()
+  })
+
+  it('depois da venda deriva o tipo da pontuação devolvida e apaga os pontos de quem virou Normal', async () => {
+    useProdutosConhecidos().registrar({ codigo: 123, tipo: 'DESTAQUE', pontuacao: 10 })
+    useProdutosConhecidos().registrar({ codigo: 456, preco: 69.9, tipo: 'DESTAQUE', pontuacao: 20 })
+    registrarVenda.mockResolvedValue({
+      total: 1000,
+      itens: [
+        { codigo: 123, quantidade: 54, subtotal: 900, estoque: 3, pontuacao: 15 },
+        { codigo: 456, quantidade: 54, subtotal: 100, estoque: 7, pontuacao: null },
+      ],
+    })
+    const pagina = await abrir()
+
+    await botao(pagina, 'Finalizar compra').trigger('click')
+    await flushPromises()
+
+    const produtos = useProdutosConhecidos().produtos.value
+    expect(produtos.find(p => p.codigo === 123)).toMatchObject({ tipo: 'DESTAQUE', pontuacao: 15 })
+    const normal = produtos.find(p => p.codigo === 456)!
+    expect(normal.tipo).toBe('NORMAL')
+    expect(normal.pontuacao).toBeUndefined()
   })
 
   it('enquanto envia, o botão fica ocupado e os controles desabilitados', async () => {

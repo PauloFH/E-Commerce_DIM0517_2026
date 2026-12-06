@@ -96,10 +96,10 @@ async function consultar() {
   ocupado.value = true
   try {
     await navigateTo({ query: { ...route.query, codigo: String(numero) } }, { replace: true })
-    const { estoque } = await consultarEstoque(numero)
+    const { estoque, tipo, pontuacao } = await consultarEstoque(numero)
     if (consulta !== ultimaConsulta) return
     produto.value = { codigo: numero, estoque }
-    registrar({ codigo: numero, estoque })
+    registrar({ codigo: numero, estoque, tipo, pontuacao })
   }
   catch (erro) {
     if (consulta === ultimaConsulta) tratarFalha(erro, numero)
@@ -117,13 +117,14 @@ async function repor() {
     erroQuantidade.value = resultado.erro
     return
   }
-  const { codigo: numero, estoque: antes } = produto.value
+  const { codigo: numero } = produto.value
   ocupado.value = true
   try {
     const { estoque: depois } = await darEntrada(numero, resultado.valor)
     produto.value = { codigo: numero, estoque: depois }
     registrar({ codigo: numero, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes, depois }
+    // o antes sai da resposta: outra operação pode ter mudado o estoque desde a consulta
+    sucesso.value = { chave: 'paginas.estoque.sucesso', codigo: numero, antes: depois - resultado.valor, depois }
     quantidade.value = ''
   }
   catch (erro) {
@@ -159,11 +160,11 @@ async function pedirBaixa() {
     // o estoque em tela pode estar defasado (outra reposição): confere no servidor antes de bloquear
     ocupado.value = true
     try {
-      const { estoque } = await consultarEstoque(numero)
+      const { estoque, tipo, pontuacao } = await consultarEstoque(numero)
       if (produto.value?.codigo !== numero) return
       antes = estoque
       produto.value = { codigo: numero, estoque }
-      registrar({ codigo: numero, estoque })
+      registrar({ codigo: numero, estoque, tipo, pontuacao })
     }
     catch {
       semConsulta = true // segue para a confirmação: o servidor decide (409)
@@ -188,7 +189,7 @@ async function confirmarBaixa() {
     const { estoque: depois } = await darSaida(baixa.codigo, baixa.quantidade)
     produto.value = { codigo: baixa.codigo, estoque: depois }
     registrar({ codigo: baixa.codigo, estoque: depois })
-    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: baixa.antes, depois }
+    sucesso.value = { chave: 'paginas.estoque.sucessoBaixa', codigo: baixa.codigo, antes: depois + baixa.quantidade, depois }
     quantidadeBaixa.value = ''
     motivo.value = 'perda'
   }
@@ -201,9 +202,9 @@ async function confirmarBaixa() {
       // o 409 não traz o disponível: o estoque mudou depois da consulta, então consulta de novo
       erroQuantidade.value = estoqueInsuficiente(baixa.antes, problema.erro)
       try {
-        const { estoque } = await consultarEstoque(baixa.codigo)
+        const { estoque, tipo, pontuacao } = await consultarEstoque(baixa.codigo)
         produto.value = { codigo: baixa.codigo, estoque }
-        registrar({ codigo: baixa.codigo, estoque })
+        registrar({ codigo: baixa.codigo, estoque, tipo, pontuacao })
         erroQuantidade.value = estoqueInsuficiente(estoque, problema.erro)
       }
       catch (falhaConsulta) {

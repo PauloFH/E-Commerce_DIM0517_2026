@@ -7,5 +7,6 @@ import java.math.BigDecimal;
  *
  * @param preco preço unitário em reais
  * @param estoque unidades disponíveis após a baixa
+ * @param pontuacao pontos de popularidade após a baixa; nulo se o produto não pontua
  */
-public record ItemBaixado(BigDecimal preco, int estoque) {}
+public record ItemBaixado(BigDecimal preco, int estoque, Integer pontuacao) {}

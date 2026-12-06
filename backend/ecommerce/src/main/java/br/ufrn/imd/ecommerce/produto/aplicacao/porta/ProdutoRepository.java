@@ -51,7 +51,8 @@ public interface ProdutoRepository {
      * Baixa todos os itens ou nenhum; mapa vazio é uma operação bem-sucedida. Se algum código não
      * existe, o resultado é {@code ProdutoInexistente} do primeiro código inexistente na ordem de
      * iteração do mapa, mesmo que outro item esteja sem estoque; senão, {@code EstoqueInsuficiente}
-     * do primeiro item sem estoque. Nesses casos nada é alterado.
+     * do primeiro item sem estoque. Nesses casos nada é alterado. Na baixa, na mesma operação
+     * atômica, cada produto DESTAQUE ganha {@link Produto#pontosDaVenda} pontos pela quantidade.
      *
      * @param quantidadesPorCodigo unidades positivas por código, sem valores nulos
      * @return {@code Baixado} com os produtos já atualizados, ou o motivo da recusa
