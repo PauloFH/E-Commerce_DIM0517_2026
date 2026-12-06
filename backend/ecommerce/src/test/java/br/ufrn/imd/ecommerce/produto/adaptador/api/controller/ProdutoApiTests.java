@@ -52,6 +52,86 @@ class ProdutoApiTests {
     }
 
     @Test
+    void consultaEAplicaReajusteApenasComTaxaValida() throws Exception {
+        mvc.perform(get("/loja/produto/reajuste"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        mvc.perform(
+                        put("/loja/produto/reajuste")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"taxa\":10.5}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        int codigo = CODIGOS.incrementAndGet();
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":%d,\"preco\":200.00,\"tipo\":\"IMPORTADO\"}"
+                                                .formatted(codigo)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipo").value("IMPORTADO"))
+                .andExpect(jsonPath("$.estoque").value(0))
+                .andExpect(jsonPath("$.pontuacao").value(nullValue()));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("IMPORTADO"))
+                .andExpect(jsonPath("$.pontuacao").value(nullValue()));
+
+        mvc.perform(get("/loja/produto/reajuste").param("taxa", "10.5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].codigo").value(codigo))
+                .andExpect(jsonPath("$[0].precoAnterior").value(200.00))
+                .andExpect(jsonPath("$[0].preco").value(221.00));
+
+        for (String invalido :
+                new String[] {
+                    "{}",
+                    "{\"taxa\":null}",
+                    "{\"taxa\":0}",
+                    "{\"taxa\":-10}",
+                    "{\"taxa\":\"10.5\"}",
+                    "{\"taxa\":true}"
+                }) {
+            mvc.perform(
+                            put("/loja/produto/reajuste")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(invalido))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            content()
+                                    .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        mvc.perform(get("/loja/produto/reajuste").param("taxa", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("taxa"));
+        mvc.perform(
+                        put("/loja/produto/reajuste")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"taxa\":10000000000}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.codigoErro").value("produto.reajuste.preco.limite.excedido"));
+        mvc.perform(get("/loja/produto/reajuste"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].precoAnterior").value(200.00))
+                .andExpect(jsonPath("$[0].preco").value(200.00));
+
+        mvc.perform(
+                        put("/loja/produto/reajuste")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"taxa\":10.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].codigo").value(codigo))
+                .andExpect(jsonPath("$[0].precoAnterior").value(200.00))
+                .andExpect(jsonPath("$[0].preco").value(221.00));
+        mvc.perform(get("/loja/produto/reajuste"))
+                .andExpect(jsonPath("$[0].precoAnterior").value(221.00))
+                .andExpect(jsonPath("$[0].preco").value(221.00));
+    }
+
+    @Test
     void cadastraDestaqueComDezPontos() throws Exception {
         int codigo = CODIGOS.incrementAndGet();
         mvc.perform(
