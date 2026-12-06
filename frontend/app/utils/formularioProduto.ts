@@ -4,7 +4,7 @@ const MAIOR_CODIGO = 2_147_483_647
 const MAIOR_CENTAVOS = 999_999_999_999
 
 export type ErroCodigo = 'obrigatorio' | 'invalido'
-export type ErroPreco = 'obrigatorio' | 'acimaDoLimite'
+export type ErroPreco = 'obrigatorio' | 'negativo' | 'acimaDoLimite'
 
 export function validarCodigo(texto: string): ErroCodigo | null {
   const limpo = texto.trim()
@@ -12,14 +12,19 @@ export function validarCodigo(texto: string): ErroCodigo | null {
   return /^[1-9]\d*$/.test(limpo) && Number(limpo) <= MAIOR_CODIGO ? null : 'invalido'
 }
 
-// máscara de moeda: os dígitos entram pela direita (5990 → 59,90)
-export function centavosDe(texto: string): number {
+/** Lê os dígitos como centavos, distinguindo campo vazio, zero e sinal negativo. */
+export function centavosDe(texto: string): number | 'negativo' | null {
+  if (/[-−]/.test(texto)) return 'negativo'
+
+  const digitos = texto.replace(/\D/g, '')
+  if (!digitos) return null
+
   // 15 dígitos ainda cabem num número exato do JS; acima disso o validador já acusa o limite
-  const digitos = texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15)
-  return digitos ? Number(digitos) : 0
+  return Number(digitos.replace(/^0+/, '').slice(0, 15))
 }
 
-export function validarPreco(centavos: number): ErroPreco | null {
-  if (centavos <= 0) return 'obrigatorio'
+export function validarPreco(centavos: ReturnType<typeof centavosDe>): ErroPreco | null {
+  if (centavos === null) return 'obrigatorio'
+  if (centavos === 'negativo' || centavos < 0) return 'negativo'
   return centavos > MAIOR_CENTAVOS ? 'acimaDoLimite' : null
 }
