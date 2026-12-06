@@ -22,9 +22,10 @@ const criado = ref<{ codigo: number, pontos: number | null } | null>(null)
 const enviando = ref(false)
 
 const tipoId = useId()
-const opcoesTipo: { valor: TipoProduto, chave: 'tipoNormal' | 'tipoDestaque' }[] = [
+const opcoesTipo: { valor: TipoProduto, chave: 'tipoNormal' | 'tipoDestaque' | 'tipoImportado' }[] = [
   { valor: 'NORMAL', chave: 'tipoNormal' },
   { valor: 'DESTAQUE', chave: 'tipoDestaque' },
+  { valor: 'IMPORTADO', chave: 'tipoImportado' },
 ]
 
 const precoTexto = computed(() => {
@@ -292,7 +293,7 @@ async function cadastrar() {
 
 .tipo { display: flex; flex-direction: column; gap: var(--spacing-2); }
 .rotulo { font-size: 14px; line-height: 20px; font-weight: 600; }
-.opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
+.opcoes { display: grid; gap: var(--spacing-2); }
 
 .opcao {
   display: flex;
@@ -340,7 +341,6 @@ async function cadastrar() {
 @media (max-width: 767px) {
   .conteudo { grid-template-columns: 1fr; gap: var(--spacing-8); }
   .enviar { align-self: stretch; }
-  .opcoes { grid-template-columns: 1fr; }
   .aviso { flex-direction: column; align-items: flex-start; }
 }
 </style>

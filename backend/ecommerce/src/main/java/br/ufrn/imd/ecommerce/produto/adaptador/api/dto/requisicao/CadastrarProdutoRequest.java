@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  *
  * @param codigo identificador positivo obrigatório
  * @param preco preço não negativo obrigatório em reais
- * @param tipo NORMAL ou DESTAQUE; opcional, ausente vale NORMAL
+ * @param tipo NORMAL, DESTAQUE ou IMPORTADO; opcional, ausente vale NORMAL
  */
 public record CadastrarProdutoRequest(
         Integer codigo, BigDecimal preco, @Schema(defaultValue = "NORMAL") TipoProduto tipo) {}

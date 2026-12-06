@@ -4,11 +4,14 @@ import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.ReajustePreco;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -60,6 +63,53 @@ public final class ProdutoRepositoryPostgres implements ProdutoRepository {
                                 produto.getPontuacao())
                         .update()
                 > 0;
+    }
+
+    @Override
+    public List<Produto> listarImportados() {
+        return jdbc.sql(
+                        """
+                        SELECT codigo, preco, estoque, tipo, pontuacao
+                        FROM produto
+                        WHERE tipo = 'IMPORTADO'
+                        ORDER BY codigo
+                        """)
+                .query(this::mapear)
+                .list();
+    }
+
+    /** {@inheritDoc} Bloqueia em ordem de código, como a baixa de estoque. */
+    @Override
+    public List<ReajustePreco> reajustarImportados(BigDecimal taxa) {
+        try {
+            return jdbc.sql(
+                            """
+                            WITH importados AS MATERIALIZED (
+                                SELECT codigo FROM produto WHERE tipo = 'IMPORTADO'
+                                ORDER BY codigo FOR UPDATE
+                            ), reajustados AS (
+                                UPDATE produto AS p
+                                SET preco = round(p.preco * (1 + CAST(:taxa AS numeric) * 0.01), 2)
+                                FROM importados AS i
+                                WHERE p.codigo = i.codigo AND p.tipo = 'IMPORTADO'
+                                RETURNING NEW.codigo, OLD.preco AS preco_anterior, NEW.preco
+                            )
+                            SELECT codigo, preco_anterior, preco FROM reajustados ORDER BY codigo
+                            """)
+                    .param("taxa", taxa)
+                    .query((rs, linha) ->
+                            new ReajustePreco(
+                                    rs.getInt("codigo"),
+                                    rs.getBigDecimal("preco_anterior"),
+                                    rs.getBigDecimal("preco")))
+                    .list();
+        } catch (DataAccessException e) {
+            if (e.getRootCause() instanceof SQLException sql
+                    && ESTOURO_NUMERICO.equals(sql.getSQLState())) {
+                throw new ArithmeticException("Preço ultrapassa a capacidade de NUMERIC(12,2)");
+            }
+            throw e;
+        }
     }
 
     /** {@inheritDoc} O estouro do integer vira {@link ArithmeticException}, sem alterar a linha. */

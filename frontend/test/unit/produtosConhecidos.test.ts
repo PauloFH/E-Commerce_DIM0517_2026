@@ -39,13 +39,13 @@ describe('produtosConhecidos', () => {
   it('lê tipo e pontuação válidos e descarta o que não é', () => {
     const json = JSON.stringify({
       1: { codigo: 1, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 10 },
-      2: { codigo: 2, tipo: 'IMPORTADO', pontuacao: -1, vistoEm: 10 },
+      2: { codigo: 2, tipo: 'IMPORTADO', pontuacao: 12, vistoEm: 10 },
       3: { codigo: 3, tipo: 7, pontuacao: 2.5, vistoEm: 10 },
       4: { codigo: 4, tipo: 'NORMAL', pontuacao: null, vistoEm: 10 },
     })
     expect(lerProdutosDoStorage(json)).toEqual({
       1: { codigo: 1, tipo: 'DESTAQUE', pontuacao: 15, vistoEm: 10 },
-      2: { codigo: 2, vistoEm: 10 },
+      2: { codigo: 2, tipo: 'IMPORTADO', vistoEm: 10 },
       3: { codigo: 3, vistoEm: 10 },
       4: { codigo: 4, tipo: 'NORMAL', vistoEm: 10 },
     })

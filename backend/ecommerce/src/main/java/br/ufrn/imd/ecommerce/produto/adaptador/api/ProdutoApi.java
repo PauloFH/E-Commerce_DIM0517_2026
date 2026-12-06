@@ -3,17 +3,22 @@ package br.ufrn.imd.ecommerce.produto.adaptador.api;
 import br.ufrn.imd.ecommerce.compartilhado.api.Problema;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.ReajustarPrecoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.ProdutoDto;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.ProdutoReajustadoDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /** Contrato HTTP e documentação OpenAPI, separados da implementação do controller. */
 @Tag(name = "Produtos", description = "Cadastro, consulta e reposição de estoque")
@@ -37,7 +43,7 @@ public interface ProdutoApi {
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação) ou DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas). O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação), DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas) ou IMPORTADO (sem pontuação). O estoque inicial é sempre zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -91,6 +97,90 @@ public interface ProdutoApi {
                     CadastrarProdutoRequest request);
 
     /**
+     * Consulta os preços ou simula o reajuste sem gravar.
+     *
+     * @param taxa taxa percentual positiva opcional
+     * @return 200 com os importados em ordem de código, ou 400 se a taxa for inválida
+     */
+    @Operation(
+            summary = "Consultar reajuste de importados",
+            description =
+                    "Sem taxa, devolve os preços vigentes em ambos os campos de preço. Com taxa, calcula a prévia sem gravar. Sem importados, retorna uma lista vazia.")
+    @Parameter(
+            name = "Accept-Language",
+            in = ParameterIn.HEADER,
+            description = "Idioma das mensagens de erro: pt-BR ou en; padrão pt-BR.",
+            schema = @Schema(type = "string"),
+            example = "en")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Preços em ordem de código",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            array =
+                                    @ArraySchema(
+                                            schema =
+                                                    @Schema(
+                                                            implementation =
+                                                                    ProdutoReajustadoDto.class))))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Taxa inválida ou preço fora do limite",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = Problema.class)))
+    @GetMapping(value = "/reajuste", produces = "application/json")
+    ResponseEntity<List<ProdutoReajustadoDto>> consultarReajuste(
+            @Parameter(description = "Taxa percentual positiva para a prévia", example = "10.5")
+                    @RequestParam(name = "taxa", required = false)
+                    BigDecimal taxa);
+
+    /**
+     * Aplica a taxa a todos os importados em uma operação atômica.
+     *
+     * @param request taxa percentual obrigatória e positiva
+     * @return 200 com os preços em ordem de código, ou 400 se o reajuste for inválido
+     */
+    @Operation(
+            summary = "Reajustar preços de importados",
+            description =
+                    "Aplica preço × (1 + taxa/100) com duas casas e arredondamento HALF_UP. Sem importados, retorna uma lista vazia. Operação não idempotente: cada chamada bem-sucedida reaplica a taxa.")
+    @Parameter(
+            name = "Accept-Language",
+            in = ParameterIn.HEADER,
+            description = "Idioma das mensagens de erro: pt-BR ou en; padrão pt-BR.",
+            schema = @Schema(type = "string"),
+            example = "en")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Preços anteriores e gravados, em ordem de código",
+            content =
+                    @Content(
+                            mediaType = "application/json",
+                            array =
+                                    @ArraySchema(
+                                            schema =
+                                                    @Schema(
+                                                            implementation =
+                                                                    ProdutoReajustadoDto.class)),
+                            examples =
+                                    @ExampleObject(
+                                            value =
+                                                    "[{\"codigo\":321,\"precoAnterior\":200.00,\"preco\":221.00}]")))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Taxa inválida ou preço fora do limite. Nenhum preço é alterado.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = Problema.class)))
+    @PutMapping(value = "/reajuste", consumes = "application/json", produces = "application/json")
+    ResponseEntity<List<ProdutoReajustadoDto>> reajustar(
+            @RequestBody ReajustarPrecoRequest request);
+
+    /**
      * Consulta o estoque pelo identificador, sem expor o preço.
      *
      * @param codigo identificador inteiro positivo
@@ -99,7 +189,7 @@ public interface ProdutoApi {
     @Operation(
             summary = "Consultar estoque",
             description =
-                    "Retorna código, estoque em unidades inteiras, tipo e pontuação (nula para NORMAL), sem preço.")
+                    "Retorna código, estoque em unidades inteiras, tipo e pontuação (nula para NORMAL e IMPORTADO), sem preço.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
