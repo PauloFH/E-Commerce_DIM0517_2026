@@ -252,7 +252,7 @@ O workflow **Marcação da release** (`.github/workflows/marcacao-release.yml`) 
 - PR de `hotfix/*`: `rel-X.Y.(Z+1)`;
 - sem nenhuma tag `rel`: `rel-1.0.0`, venha o PR de onde vier (release ou hotfix).
 
-A maior tag é achada pela ordem numérica, então `rel-1.10.0` vale mais que `rel-1.9.0`. Só entram tags no formato `rel-<n>.<n>.<n>`, e qualquer outra origem é erro. Os merges são serializados (`concurrency` sem cancelar) para dois merges seguidos não calcularem a mesma tag. A ruleset da `main` só aceita merge commit, e é nele que a tag cai.
+A maior tag é achada pela ordem numérica, então `rel-1.10.0` vale mais que `rel-1.9.0`. Só entram tags no formato `rel-<n>.<n>.<n>`, e qualquer outra origem é erro. Os merges são serializados (`concurrency` sem cancelar) para dois merges seguidos não calcularem a mesma tag. A ruleset da `main` só aceita merge commit, e é nele que a tag cai. Reexecutar o workflow não cria outra tag: se o commit de merge já tem uma `rel`, ele só avisa, e o token de escrita só chega ao passo do push.
 
 A sequência que mostra os três workflows juntos está registrada na issue #32: um push numa feature (Build verde); um PR para a `develop` com uma regra do service quebrada de propósito (Validação do PR vermelho na etapa "Testes unitários" e merge bloqueado); a correção na mesma branch (Validação do PR verde, merge liberado); e o merge, que cria a tag `build-32-demonstracao-workflows`.
 
