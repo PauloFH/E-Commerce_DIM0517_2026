@@ -47,6 +47,7 @@ Os comandos do dia a dia estão no `justfile` da raiz. O CI usa os mesmos comand
 | `just testar` | Roda os testes do back e do front (`testar-back` e `testar-front` fazem um lado só) |
 | `just testar-unitarios` | Roda os testes unitários dos serviços da camada de aplicação do back |
 | `just testar-api [base]` | Roda por Docker (imagem do Hurl fixada) a suíte de `testes-api/` contra uma API já no ar (padrão `http://localhost:8080`) e grava o relatório JUnit em `testes-api/relatorio/junit.xml`. No Docker Desktop (macOS e Windows) precisa da rede host habilitada. Cada execução cadastra os mesmos códigos, então use uma API com armazenamento em memória recém-iniciada |
+| `just testar-pipeline` | Testa o `scripts/proxima-rel.sh`, que calcula a próxima tag `rel`, em repositórios temporários. No Windows precisa do Git Bash |
 | `just qualidade [arquivo]` | Roda o PMD (back) e o ESLint (front) e grava os achados em `arquivo` (padrão `quality.txt`, na raiz); não falha quando há achados. No Windows precisa do Git Bash |
 
 ## Backend
@@ -244,6 +245,14 @@ O workflow **Validação de produção** (`.github/workflows/validacao-producao.
 - **Produção · Resultado:** só passa se todos os outros terminaram com `success`. Quando um job falha, os que dependem dele ficam *skipped*, e o GitHub conta check pulado como aprovado. Por isso o check obrigatório da `main` é este, e não os jobs individuais.
 
 A suíte da API fica em `testes-api/`, com um arquivo [Hurl](https://hurl.dev) por endpoint (`cadastrar-produto`, `consultar-estoque`, `entrada-estoque`, `saida-estoque` e `venda`) e códigos de produto próprios em cada um, para não depender da ordem. Para rodar local: `docker build -t kompraki-api:local backend/ecommerce`, `docker run -d --rm --name api-teste -p 8080:8080 kompraki-api:local` e `just testar-api`.
+
+O workflow **Marcação da release** (`.github/workflows/marcacao-release.yml`) roda quando um PR para a `main` é fechado, mas o job só executa se houve merge; PR fechado sem merge não marca nada. Ele cria uma tag anotada `rel-X.Y.Z` no commit de merge e a publica, e o resumo da execução mostra a tag anterior, a nova e o commit. O número vem do `scripts/proxima-rel.sh`:
+
+- PR de `release/*`: `rel-X.(Y+1).0`, a partir da maior tag `rel` existente;
+- PR de `hotfix/*`: `rel-X.Y.(Z+1)`;
+- sem nenhuma tag `rel`: `rel-1.0.0`, venha o PR de onde vier (release ou hotfix).
+
+A maior tag é achada pela ordem numérica, então `rel-1.10.0` vale mais que `rel-1.9.0`. Só entram tags no formato `rel-<n>.<n>.<n>`, e qualquer outra origem é erro. Os merges são serializados (`concurrency` sem cancelar) para dois merges seguidos não calcularem a mesma tag. A ruleset da `main` só aceita merge commit, e é nele que a tag cai.
 
 A sequência que mostra os três workflows juntos está registrada na issue #32: um push numa feature (Build verde); um PR para a `develop` com uma regra do service quebrada de propósito (Validação do PR vermelho na etapa "Testes unitários" e merge bloqueado); a correção na mesma branch (Validação do PR verde, merge liberado); e o merge, que cria a tag `build-32-demonstracao-workflows`.
 
