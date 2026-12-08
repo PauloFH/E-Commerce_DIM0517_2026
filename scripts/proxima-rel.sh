@@ -25,8 +25,8 @@ fi
 
 IFS=. read -r x y z <<< "${anterior#rel-}"
 case "$1" in
-    release/*) echo "rel-$x.$((y + 1)).0" ;;
-    hotfix/*) echo "rel-$x.$y.$((z + 1))" ;;
+    release/*) echo "rel-$((10#$x)).$((10#$y + 1)).0" ;;
+    hotfix/*) echo "rel-$((10#$x)).$((10#$y)).$((10#$z + 1))" ;;
     *)
         echo "origem inválida: $1 (só release/* e hotfix/* geram tag rel)" >&2
         exit 1

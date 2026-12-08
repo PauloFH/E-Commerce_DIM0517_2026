@@ -34,6 +34,8 @@ confere "rel-1.2.2, release"                rel-1.3.0  release/1.3    rel-1.2.2
 confere "rel-1.9.0 e rel-1.10.0, release"   rel-1.11.0 release/1.11   rel-1.9.0 rel-1.10.0
 confere "rel-1.9.0 e rel-1.10.0, hotfix"    rel-1.10.1 hotfix/1.10.1  rel-1.9.0 rel-1.10.0
 confere "ignora tags fora do padrão"        rel-1.3.0  release/1.3    rel-1.2.2 rel-1.99 rel-2.0.0-rc1 rc-1.0.0
+confere "rel-1.08.0 lido em base 10, release" rel-1.9.0  release/1.9    rel-1.08.0
+confere "rel-1.08.0 lido em base 10, hotfix"  rel-1.8.1  hotfix/1.8.1   rel-1.08.0
 confere "feature é erro"                    ERRO       feature/1-x    rel-1.2.2
 confere "feature sem tags é erro"           ERRO       feature/1-x
 
