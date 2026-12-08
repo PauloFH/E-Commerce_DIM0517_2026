@@ -109,8 +109,15 @@ testar-front:
 
 # roda a suíte de testes da API (Hurl) contra uma API já no ar e grava o relatório JUnit
 # Hurl em container: a imagem traz as dependências; o binário pede a libxml2.so.2, ausente no Ubuntu 26.04
+# no Unix o container roda com o usuário local, senão o relatório fica com dono root no repositório
+[unix]
 testar-api base="http://localhost:8080":
-    docker run --rm --network host -v "{{ justfile_directory() }}/testes-api:/testes-api" ghcr.io/orange-opensource/hurl:8.1.0 --test --glob "/testes-api/*.hurl" --variable base={{ base }} --report-junit /testes-api/relatorio/junit.xml
+    docker run --rm --user "$(id -u):$(id -g)" --network host -v "{{ justfile_directory() }}/testes-api:/testes-api" ghcr.io/orange-opensource/hurl:8.1.0 --test --glob "/testes-api/*.hurl" --variable {{ quote("base=" + base) }} --report-junit /testes-api/relatorio/junit.xml
+
+# roda a suíte de testes da API (Hurl) contra uma API já no ar e grava o relatório JUnit
+[windows]
+testar-api base="http://localhost:8080":
+    docker run --rm --network host -v "{{ justfile_directory() }}/testes-api:/testes-api" ghcr.io/orange-opensource/hurl:8.1.0 --test --glob "/testes-api/*.hurl" --variable {{ quote("base=" + base) }} --report-junit /testes-api/relatorio/junit.xml
 
 # testa o script que calcula a próxima tag rel (precisa de bash; no Windows, o Git Bash)
 testar-pipeline:
