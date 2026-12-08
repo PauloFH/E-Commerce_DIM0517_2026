@@ -1,0 +1,50 @@
+name: Marcação da release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: write
+
+# dois merges seguidos não podem calcular a mesma tag
+concurrency:
+  group: marcacao-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Marcação · Tag rel
+    # PR fechado sem merge não marca nada
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout com todas as tags
+        uses: actions/checkout@v7
+        with:
+          # o script vem do commit de merge, que já está na main
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Criar e publicar a tag
+        shell: bash
+        env:
+          ORIGEM: ${{ github.event.pull_request.head.ref }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          anterior=$(scripts/proxima-rel.sh --anterior)
+          tag=$(scripts/proxima-rel.sh "$ORIGEM")
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" "$SHA" -m "Release $tag (PR de $ORIGEM)"
+          git push origin "$tag"
+
+          {
+            echo "## Marcação da release"
+            echo "- Tag anterior: ${anterior:-nenhuma}"
+            echo "- Nova tag: \`$tag\`"
+            echo "- Commit: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
