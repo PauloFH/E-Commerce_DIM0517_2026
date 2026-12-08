@@ -21,30 +21,54 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout com todas as tags
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # o script vem do commit de merge, que já está na main
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           fetch-tags: true
+          # o token não fica no .git/config; só o passo do push o recebe
+          persist-credentials: false
 
-      - name: Criar e publicar a tag
+      - name: Calcular a tag
+        id: tag
         shell: bash
         env:
           ORIGEM: ${{ github.event.pull_request.head.ref }}
           SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
+          # reexecução: se o commit de merge já tem uma tag rel, não cria outra
+          existente=$(git tag --points-at "$SHA" -l 'rel-*')
+          if [ -n "$existente" ]; then
+            printf '::notice::O commit %s já tem a tag %s; nada a criar.\n' "$SHA" "$existente"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           anterior=$(scripts/proxima-rel.sh --anterior)
           tag=$(scripts/proxima-rel.sh "$ORIGEM")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "anterior=$anterior" >> "$GITHUB_OUTPUT"
 
+      - name: Criar e publicar a tag
+        if: steps.tag.outputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          ANTERIOR: ${{ steps.tag.outputs.anterior }}
+          ORIGEM: ${{ github.event.pull_request.head.ref }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "$tag" "$SHA" -m "Release $tag (PR de $ORIGEM)"
-          git push origin "$tag"
+          git tag -a "$TAG" "$SHA" -m "Release $TAG (PR de $ORIGEM)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "refs/tags/$TAG"
 
           {
             echo "## Marcação da release"
-            echo "- Tag anterior: ${anterior:-nenhuma}"
-            echo "- Nova tag: \`$tag\`"
+            echo "- Tag anterior: ${ANTERIOR:-nenhuma}"
+            echo "- Nova tag: \`$TAG\`"
             echo "- Commit: \`$SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
