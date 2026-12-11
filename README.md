@@ -241,7 +241,7 @@ O workflow **Validação de produção** (`.github/workflows/validacao-producao.
 
 - **Produção · Origem:** falha na hora se a branch de origem do PR não começar com `release/` nem com `hotfix/`.
 - **Produção · Backend e Produção · Frontend:** repetem as etapas da Validação de RC, sem a análise de qualidade.
-- **Produção · API:** gera a imagem do `backend/ecommerce/Dockerfile`, sobe o container (armazenamento em memória), espera a API responder por até 120 segundos e roda `just testar-api`. O relatório JUnit é publicado como artefato `relatorio-testes-api`, e os logs do container aparecem se algo falhar.
+- **Produção · API:** gera a imagem do `backend/ecommerce/Dockerfile`, sobe o container (armazenamento em memória), espera a API responder por 120 segundos (mais a última tentativa, de até 7 segundos) e roda `just testar-api`. O relatório JUnit é publicado como artefato `relatorio-testes-api`, e os logs do container aparecem se algo falhar.
 - **Produção · Resultado:** só passa se todos os outros terminaram com `success`. Quando um job falha, os que dependem dele ficam *skipped*, e o GitHub conta check pulado como aprovado. Por isso o check obrigatório da `main` é este, e não os jobs individuais.
 
 A suíte da API fica em `testes-api/`, com um arquivo [Hurl](https://hurl.dev) por endpoint (`cadastrar-produto`, `consultar-estoque`, `entrada-estoque`, `saida-estoque` e `venda`) e códigos de produto próprios em cada um, para não depender da ordem. Para rodar local: `docker build -t kompraki-api:local backend/ecommerce`, `docker run -d --rm --name api-teste -p 8080:8080 kompraki-api:local` e `just testar-api`.

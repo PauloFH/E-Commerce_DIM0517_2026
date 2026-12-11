@@ -106,7 +106,9 @@ jobs:
         shell: bash
         run: |
           # produto inexistente responde 404 só quando a aplicação já subiu
-          for i in $(seq 60); do
+          # o prazo é contado no relógio: cada tentativa pode levar até 7 s
+          fim=$((SECONDS + 120))
+          while (( SECONDS < fim )); do
             codigo=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://localhost:8080/loja/produto/1/estoque || true)
             [ "$codigo" = 404 ] && exit 0
             sleep 2
