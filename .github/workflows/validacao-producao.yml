@@ -1,0 +1,147 @@
+name: Validação de produção
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validacao-producao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  origem:
+    name: Produção · Origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir que o PR vem de uma release/* ou hotfix/*
+        shell: bash
+        env:
+          ORIGEM: ${{ github.head_ref }}
+        run: |
+          case "$ORIGEM" in
+            release/* | hotfix/*) printf 'Origem aceita: %s\n' "$ORIGEM" ;;
+            *)
+              printf '::error::A branch %s não pode ir para a main. Só release/* e hotfix/* chegam à produção.\n' "$ORIGEM"
+              exit 1
+              ;;
+          esac
+
+  backend:
+    name: Produção · Backend
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit de merge do PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('backend/ecommerce/pom.xml') }}
+          restore-keys: maven-
+
+      - name: Dependências
+        run: just dependencias-back
+
+      - name: Build
+        run: just build-back
+
+      - name: Testes unitários
+        run: just testar-unitarios
+
+  frontend:
+    name: Produção · Frontend
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit de merge do PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node bun just
+
+      - name: Dependências
+        run: just instalar --frozen-lockfile
+
+      - name: Build
+        run: just build-front
+
+      - name: Testes e checagens
+        run: just verificar-front
+
+  api:
+    name: Produção · API
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit de merge do PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: just
+
+      - name: Imagem Docker da API
+        run: docker build -t kompraki-api:ci backend/ecommerce
+
+      - name: Subir o container
+        run: docker run -d --name api -p 8080:8080 kompraki-api:ci
+
+      - name: Esperar a API responder
+        shell: bash
+        run: |
+          # produto inexistente responde 404 só quando a aplicação já subiu
+          # o prazo é contado no relógio: cada tentativa pode levar até 7 s
+          fim=$((SECONDS + 120))
+          while (( SECONDS < fim )); do
+            codigo=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://localhost:8080/loja/produto/1/estoque || true)
+            [ "$codigo" = 404 ] && exit 0
+            sleep 2
+          done
+          printf '::error::A API não respondeu em 120 segundos.\n'
+          exit 1
+
+      - name: Testes da API
+        run: just testar-api
+
+      - name: Logs do container
+        if: failure()
+        run: docker logs api
+
+      - name: Publicar relatório
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-testes-api
+          path: testes-api/relatorio/junit.xml
+          if-no-files-found: warn
+
+  resultado:
+    name: Produção · Resultado
+    needs: [origem, backend, frontend, api]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # job pulado conta como aprovado no GitHub; aqui só passa se todos foram success
+      - name: Conferir os resultados
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
