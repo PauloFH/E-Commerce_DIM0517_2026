@@ -22,7 +22,7 @@ HTTP 200
 POST {{base}}/loja/venda
 Content-Type: application/json
 {"itens": [{"codigo": 5001, "quantidade": 2}, {"codigo": 5002, "quantidade": 1}]}
-HTTP 201
+HTTP 200
 [Asserts]
 jsonpath "$.total" == 189.7
 jsonpath "$.itens" count == 2
