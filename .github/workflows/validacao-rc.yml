@@ -1,0 +1,128 @@
+name: Validação de RC
+
+on:
+  push:
+    # três números: a rc-1.1 antiga e as tags build-* não casam
+    tags: ['rc-[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  origem:
+    name: RC · Origem da tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout com todo o histórico
+        uses: actions/checkout@v7
+        with:
+          # a checagem precisa de todas as branches remotas
+          fetch-depth: 0
+
+      - name: Conferir que o commit está numa release/*
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          branches=$(git branch -r --contains "$SHA")
+          printf 'Branches remotas que contêm %s:\n%s\n' "$SHA" "$branches"
+
+          # estar também na develop não é erro
+          if ! grep -Eq '^[[:space:]]*origin/release/' <<< "$branches"; then
+            printf '::error::A tag %s (commit %s) não está em nenhuma branch origin/release/*. Marque a RC a partir de uma release.\n' "$TAG" "$SHA"
+            exit 1
+          fi
+
+  backend:
+    name: RC · Backend
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit da tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('backend/ecommerce/pom.xml') }}
+          restore-keys: maven-
+
+      - name: Dependências
+        run: just dependencias-back
+
+      - name: Build
+        run: just build-back
+
+      - name: Testes unitários
+        run: just testar-unitarios
+
+  frontend:
+    name: RC · Frontend
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit da tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: node bun just
+
+      - name: Dependências
+        run: just instalar --frozen-lockfile
+
+      - name: Build
+        run: just build-front
+
+      - name: Testes e checagens
+        run: just verificar-front
+
+  qualidade:
+    name: RC · Qualidade
+    needs: origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit da tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java node bun just
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('backend/ecommerce/pom.xml') }}
+          restore-keys: maven-
+
+      - name: Dependências do back
+        run: just dependencias-back
+
+      - name: Dependências do front
+        run: just instalar --frozen-lockfile
+
+      # os achados não reprovam a RC; só build, testes e origem
+      - name: Análise estática
+        continue-on-error: true
+        env:
+          TAG: ${{ github.ref_name }}
+        run: just qualidade "quality-$TAG.txt"
+
+      - name: Publicar relatório
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-${{ github.ref_name }}.txt
+          path: quality-${{ github.ref_name }}.txt
+          if-no-files-found: error
