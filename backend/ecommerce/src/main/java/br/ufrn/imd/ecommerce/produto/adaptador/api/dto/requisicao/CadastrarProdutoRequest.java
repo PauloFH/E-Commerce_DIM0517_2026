@@ -17,7 +17,12 @@ public record CadastrarProdutoRequest(
         Integer codigo,
         BigDecimal preco,
         @Schema(defaultValue = "NORMAL") TipoProduto tipo,
-        @PositiveOrZero(message = "produto.estoque.inicial.nao.negativo") Integer estoque) {
+        @Schema(
+                        types = {"integer", "null"},
+                        minimum = "0",
+                        defaultValue = "0")
+                @PositiveOrZero(message = "produto.estoque.inicial.nao.negativo")
+                Integer estoque) {
 
     /** Cria uma requisição com o estoque inicial omitido. */
     public CadastrarProdutoRequest(Integer codigo, BigDecimal preco, TipoProduto tipo) {

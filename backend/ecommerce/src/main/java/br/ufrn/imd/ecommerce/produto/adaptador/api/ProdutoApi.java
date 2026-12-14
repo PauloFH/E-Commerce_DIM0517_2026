@@ -33,17 +33,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/loja/produto")
 public interface ProdutoApi {
     /**
-     * Cadastra com estoque zero, sem sobrescrever códigos existentes.
+     * Cadastra com estoque inicial opcional, sem sobrescrever códigos existentes.
      *
-     * @param request código positivo e preço não negativo em reais, ambos obrigatórios, e tipo
-     *     opcional
-     * @return 201 com código, preço, estoque zero, tipo e pontuação do produto criado; 400 se
+     * @param request código positivo e preço não negativo em reais, ambos obrigatórios, além de
+     *     tipo e estoque inicial opcionais
+     * @return 201 com código, preço, estoque gravado, tipo e pontuação do produto criado; 400 se
      *     inválido ou 409 se duplicado
      */
     @Operation(
             summary = "Cadastrar produto",
             description =
-                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação), DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas) ou IMPORTADO (sem pontuação). O estoque inicial é sempre zero.")
+                    "Código inteiro positivo e preço não negativo em reais, ambos obrigatórios. O tipo é opcional: NORMAL (padrão, sem pontuação), DESTAQUE (começa com 10 pontos e ganha 1 a cada 10 unidades vendidas) ou IMPORTADO (sem pontuação). O estoque inicial aceita um inteiro não negativo. O campo ausente ou nulo equivale a zero.")
     @Parameter(
             name = "Accept-Language",
             in = ParameterIn.HEADER,
@@ -52,7 +52,7 @@ public interface ProdutoApi {
             example = "en")
     @ApiResponse(
             responseCode = "201",
-            description = "Produto criado com estoque zero",
+            description = "Produto criado com o estoque inicial",
             content =
                     @Content(
                             mediaType = "application/json",
@@ -60,7 +60,7 @@ public interface ProdutoApi {
                             examples =
                                     @ExampleObject(
                                             value =
-                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":0,\"tipo\":\"DESTAQUE\",\"pontuacao\":10}")))
+                                                    "{\"codigo\":123,\"preco\":59.90,\"estoque\":20,\"tipo\":\"DESTAQUE\",\"pontuacao\":10}")))
     @ApiResponse(
             responseCode = "400",
             description = "Entrada inválida",
@@ -92,7 +92,7 @@ public interface ProdutoApi {
                                             examples =
                                                     @ExampleObject(
                                                             value =
-                                                                    "{\"codigo\":123,\"preco\":59.90,\"tipo\":\"DESTAQUE\"}")))
+                                                                    "{\"codigo\":123,\"preco\":59.90,\"tipo\":\"DESTAQUE\",\"estoque\":20}")))
                     @RequestBody
                     CadastrarProdutoRequest request);
 
