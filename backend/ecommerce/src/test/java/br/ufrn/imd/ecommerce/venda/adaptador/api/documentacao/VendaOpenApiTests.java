@@ -78,7 +78,7 @@ class VendaOpenApiTests {
                 .andExpect(
                         jsonPath(
                                 "$.components.schemas.ItemVendidoResponse.properties.*",
-                                hasSize(4)))
+                                hasSize(5)))
                 .andExpect(
                         jsonPath(
                                         "$.components.schemas.ItemVendidoResponse.properties.subtotal.type")

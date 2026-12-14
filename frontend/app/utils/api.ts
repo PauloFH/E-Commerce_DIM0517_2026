@@ -9,15 +9,32 @@ export interface ProblemDetail {
   erros?: { campo: string, chave: string, mensagem?: string }[]
 }
 
+export type TipoProduto = 'NORMAL' | 'DESTAQUE' | 'IMPORTADO'
+
 export interface Produto {
   codigo: number
   preco: number
   estoque: number
+  tipo: TipoProduto
+  // a pontuação é nula para Normal e Importado
+  pontuacao: number | null
+}
+
+export interface ProdutoReajustado {
+  codigo: number
+  precoAnterior: number
+  preco: number
 }
 
 export interface EstoqueProduto {
   codigo: number
   estoque: number
+}
+
+// a consulta também traz tipo e pontuação; a entrada e a saída só código e estoque
+export interface EstoqueConsultado extends EstoqueProduto {
+  tipo: TipoProduto
+  pontuacao: number | null
 }
 
 export interface ItemVenda {
@@ -27,7 +44,7 @@ export interface ItemVenda {
 
 export interface Venda {
   total: number
-  itens: { codigo: number, quantidade: number, subtotal: number, estoque: number }[]
+  itens: { codigo: number, quantidade: number, subtotal: number, estoque: number, pontuacao: number | null }[]
 }
 
 // converte o erro do $fetch em ProblemDetail; sem resposta HTTP é erro de rede (status 0)

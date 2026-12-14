@@ -123,7 +123,8 @@ public final class VendaService {
                             quantidade.getKey(),
                             quantidade.getValue(),
                             subtotal,
-                            baixado.estoque()));
+                            baixado.estoque(),
+                            baixado.pontuacao()));
         }
 
         publicador.publicar(

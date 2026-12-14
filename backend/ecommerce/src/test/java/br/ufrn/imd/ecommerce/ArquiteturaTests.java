@@ -11,6 +11,7 @@ import br.ufrn.imd.ecommerce.compartilhado.evento.PublicadorDeEventos;
 import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.EstoqueSaiu;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import br.ufrn.imd.ecommerce.venda.VendaRealizada;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -135,7 +136,7 @@ class ArquiteturaTests {
     }
 
     @Test
-    void produtoTemSomenteTresAtributos() {
+    void produtoTemSomenteOsAtributosDoCadastro() {
         var atributos =
                 Arrays.stream(Produto.class.getDeclaredFields())
                         .collect(Collectors.toMap(Field::getName, Field::getType));
@@ -147,6 +148,10 @@ class ArquiteturaTests {
                                 "preco",
                                 BigDecimal.class,
                                 "estoque",
+                                Integer.class,
+                                "tipo",
+                                TipoProduto.class,
+                                "pontuacao",
                                 Integer.class));
     }
 }

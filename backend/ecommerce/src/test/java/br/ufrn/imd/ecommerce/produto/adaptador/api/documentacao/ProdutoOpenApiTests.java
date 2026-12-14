@@ -24,7 +24,7 @@ class ProdutoOpenApiTests {
     void interfacePublicaComSchemasERespostasDeProduto() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths.*.*", hasSize(5)))
+                .andExpect(jsonPath("$.paths.*.*", hasSize(7)))
                 .andExpect(
                         jsonPath("$.paths['/loja/produto'].post.summary")
                                 .value("Cadastrar produto"))
@@ -77,7 +77,7 @@ class ProdutoOpenApiTests {
                 .andExpect(
                         jsonPath(
                                         "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].schema['$ref']")
-                                .value("#/components/schemas/EstoqueDto"))
+                                .value("#/components/schemas/EstoqueMovimentadoDto"))
                 .andExpect(
                         jsonPath(
                                         "$.paths['/loja/produto/{codigo}/saida'].put.responses['200'].content['application/json'].example.estoque")
@@ -102,7 +102,25 @@ class ProdutoOpenApiTests {
                 .andExpect(
                         jsonPath("$.components.schemas.ProdutoDto.properties.estoque.type")
                                 .value("integer"))
-                .andExpect(jsonPath("$.components.schemas.EstoqueDto.properties.*", hasSize(2)))
+                .andExpect(jsonPath("$.components.schemas.EstoqueDto.properties.*", hasSize(4)))
+                .andExpect(
+                        jsonPath("$.components.schemas.EstoqueDto.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath("$.components.schemas.ProdutoDto.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath(
+                                        "$.components.schemas.ItemVendidoResponse.properties.pontuacao.type")
+                                .value(containsInAnyOrder("integer", "null")))
+                .andExpect(
+                        jsonPath(
+                                        "$.components.schemas.CadastrarProdutoRequest.properties.tipo.default")
+                                .value("NORMAL"))
+                .andExpect(
+                        jsonPath(
+                                "$.components.schemas.EstoqueMovimentadoDto.properties.*",
+                                hasSize(2)))
                 .andExpect(
                         jsonPath("$.components.schemas.EstoqueDto.properties.codigo.type")
                                 .value("integer"))
@@ -128,6 +146,42 @@ class ProdutoOpenApiTests {
     }
 
     @Test
+    void documentaConsultaEReajusteDosImportados() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(
+                        jsonPath(
+                                "$.components.schemas.CadastrarProdutoRequest.properties.tipo.enum",
+                                containsInAnyOrder("NORMAL", "DESTAQUE", "IMPORTADO")))
+                .andExpect(
+                        jsonPath(
+                                "$.components.schemas.ReajustarPrecoRequest.required",
+                                contains("taxa")))
+                .andExpect(
+                        jsonPath(
+                                        "$.components.schemas.ProdutoReajustadoDto.properties.precoAnterior.type")
+                                .value("number"))
+                .andExpect(
+                        jsonPath("$.components.schemas.ProdutoReajustadoDto.properties.preco.type")
+                                .value("number"))
+                .andExpect(
+                        jsonPath(
+                                "$.paths['/loja/produto/reajuste'].get.parameters[?(@.name == 'taxa')].in",
+                                contains("query")))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto/reajuste'].get.responses['200'].content['application/json'].schema.items['$ref']")
+                                .value("#/components/schemas/ProdutoReajustadoDto"))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto/reajuste'].put.responses['200'].content['application/json'].schema.items['$ref']")
+                                .value("#/components/schemas/ProdutoReajustadoDto"))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto/reajuste'].put.responses['400'].content['application/problem+json'].schema['$ref']")
+                                .value("#/components/schemas/Problema"));
+    }
+
+    @Test
     void documentaIdiomaDasMensagensEmTodasAsOperacoes() throws Exception {
         for (String operacao :
                 new String[] {
@@ -135,6 +189,8 @@ class ProdutoOpenApiTests {
                     "['/loja/produto/{codigo}/estoque'].get",
                     "['/loja/produto/{codigo}/entrada'].put",
                     "['/loja/produto/{codigo}/saida'].put",
+                    "['/loja/produto/reajuste'].get",
+                    "['/loja/produto/reajuste'].put",
                     "['/loja/venda'].post"
                 }) {
             String parametro = "$.paths" + operacao + ".parameters[?(@.name == 'Accept-Language')]";

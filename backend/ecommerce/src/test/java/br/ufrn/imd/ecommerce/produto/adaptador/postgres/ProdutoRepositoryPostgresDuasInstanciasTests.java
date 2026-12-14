@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.ReajustePreco;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import com.zaxxer.hikari.HikariDataSource;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -33,6 +35,50 @@ class ProdutoRepositoryPostgresDuasInstanciasTests {
     @AfterEach
     void fecharPools() {
         pools.forEach(HikariDataSource::close);
+    }
+
+    @Test
+    @Timeout(20)
+    void reajustesConcorrentesCompoemEFicamNaOrdemDoCodigo() throws Exception {
+        BancoDeTeste.limpo();
+        var instancias = pools.stream().map(ProdutoRepositoryPostgres::new).toList();
+        instancias
+                .getFirst()
+                .inserir(new Produto(2, new BigDecimal("100.00"), 0, TipoProduto.IMPORTADO, null));
+        instancias
+                .getFirst()
+                .inserir(new Produto(1, new BigDecimal("200.00"), 3, TipoProduto.IMPORTADO, null));
+
+        var inicio = new CountDownLatch(1);
+        List<Callable<List<ReajustePreco>>> tarefas =
+                instancias.stream()
+                        .<Callable<List<ReajustePreco>>>map(instancia ->
+                                () -> {
+                                    inicio.await();
+                                    return instancia.reajustarImportados(BigDecimal.TEN);
+                                })
+                        .toList();
+
+        try (var executor = Executors.newFixedThreadPool(tarefas.size())) {
+            var resultados = tarefas.stream().map(executor::submit).toList();
+            inicio.countDown();
+
+            var primeiro = resultados.getFirst().get(15, TimeUnit.SECONDS);
+            var segundo = resultados.getLast().get(15, TimeUnit.SECONDS);
+            assertThat(primeiro).extracting(ReajustePreco::codigo).containsExactly(1, 2);
+            assertThat(segundo).extracting(ReajustePreco::codigo).containsExactly(1, 2);
+            assertThat(List.of(primeiro.getFirst(), segundo.getFirst()))
+                    .containsExactlyInAnyOrder(
+                            new ReajustePreco(
+                                    1, new BigDecimal("200.00"), new BigDecimal("220.00")),
+                            new ReajustePreco(
+                                    1, new BigDecimal("220.00"), new BigDecimal("242.00")));
+        }
+
+        assertThat(instancias.getFirst().buscar(1).orElseThrow().getPreco())
+                .isEqualByComparingTo("242.00");
+        assertThat(instancias.getLast().buscar(2).orElseThrow().getPreco())
+                .isEqualByComparingTo("121.00");
     }
 
     @Test

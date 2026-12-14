@@ -48,7 +48,7 @@ class AuditoriaMemoriaTests {
 
     @Test
     void registraEntradaSaidaEVendaAgrupada(Scenario scenario) {
-        produtos.cadastrar(new CadastrarProdutoRequest(321, new BigDecimal("2.50")));
+        produtos.cadastrar(new CadastrarProdutoRequest(321, new BigDecimal("2.50"), null));
         produtos.entrada(321, new MovimentoEstoqueRequest(10));
         produtos.saida(321, new MovimentoEstoqueRequest(2));
         assertThatThrownBy(() -> produtos.saida(321, new MovimentoEstoqueRequest(0)))
@@ -91,7 +91,7 @@ class AuditoriaMemoriaTests {
 
     @Test
     void saidaRecusadaPorFaltaDeEstoqueNaoRegistraMovimento(Scenario scenario) {
-        produtos.cadastrar(new CadastrarProdutoRequest(322, BigDecimal.ONE));
+        produtos.cadastrar(new CadastrarProdutoRequest(322, BigDecimal.ONE, null));
         produtos.entrada(322, new MovimentoEstoqueRequest(3));
 
         assertThatThrownBy(() -> produtos.saida(322, new MovimentoEstoqueRequest(5)))

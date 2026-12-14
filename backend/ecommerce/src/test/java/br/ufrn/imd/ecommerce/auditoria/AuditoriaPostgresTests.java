@@ -9,7 +9,7 @@ import br.ufrn.imd.ecommerce.produto.EstoqueEntrou;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.ProdutoApi;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdutoRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
-import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueDto;
+import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
@@ -41,8 +41,8 @@ class AuditoriaPostgresTests {
                 var vendas = aplicacao.getBean(VendaApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
 
-                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE));
-                produtos.cadastrar(new CadastrarProdutoRequest(2, BigDecimal.ONE));
+                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE, null));
+                produtos.cadastrar(new CadastrarProdutoRequest(2, BigDecimal.ONE, null));
                 produtos.entrada(1, new MovimentoEstoqueRequest(10));
                 produtos.entrada(2, new MovimentoEstoqueRequest(7));
                 produtos.saida(1, new MovimentoEstoqueRequest(2));
@@ -200,7 +200,8 @@ class AuditoriaPostgresTests {
             try (var aplicacao = iniciar(banco, "--spring.flyway.target=3")) {
                 var produtos = aplicacao.getBean(ProdutoApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
-                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE));
+                // direto no SQL: neste schema (V3) o adaptador ainda não tem tipo e pontuacao
+                jdbc.sql("INSERT INTO produto (codigo, preco, estoque) VALUES (1, 1, 0)").update();
                 produtos.entrada(1, new MovimentoEstoqueRequest(5));
                 await().untilAsserted(() ->
                         assertThat(movimentos(jdbc)).containsExactly("ENTRADA:1:5:5"));
@@ -212,9 +213,9 @@ class AuditoriaPostgresTests {
                 assertThatThrownBy(() -> produtos.saida(1, new MovimentoEstoqueRequest(10)))
                         .isInstanceOf(EstoqueInsuficienteException.class);
                 assertThat(produtos.saida(1, new MovimentoEstoqueRequest(5)).getBody())
-                        .isEqualTo(new EstoqueDto(1, 0));
+                        .isEqualTo(new EstoqueMovimentadoDto(1, 0));
                 assertThat(produtos.entrada(1, new MovimentoEstoqueRequest(3)).getBody())
-                        .isEqualTo(new EstoqueDto(1, 3));
+                        .isEqualTo(new EstoqueMovimentadoDto(1, 3));
                 await().untilAsserted(() ->
                         assertThat(movimentos(jdbc))
                                 .containsExactlyInAnyOrder(

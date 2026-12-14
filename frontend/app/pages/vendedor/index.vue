@@ -44,7 +44,8 @@ const rotuloSelo = (estoque?: number) => {
     </div>
 
     <KAlert tipo="info">
-      {{ t('painelProdutos.aviso') }}
+      <span class="aviso-tabela">{{ t('painelProdutos.aviso') }}</span>
+      <span class="aviso-cards">{{ t('painelProdutos.avisoCelular') }}</span>
     </KAlert>
 
     <div class="tabela-caixa">
@@ -80,6 +81,20 @@ const rotuloSelo = (estoque?: number) => {
               role="columnheader"
               class="label"
             >
+              {{ t('painelProdutos.tipo') }}
+            </th>
+            <th
+              scope="col"
+              role="columnheader"
+              class="label"
+            >
+              {{ t('painelProdutos.pontos') }}
+            </th>
+            <th
+              scope="col"
+              role="columnheader"
+              class="label"
+            >
               {{ t('painelProdutos.situacao') }}
             </th>
             <th
@@ -97,7 +112,7 @@ const rotuloSelo = (estoque?: number) => {
             role="row"
           >
             <td
-              colspan="5"
+              colspan="7"
               role="cell"
               class="vazio body"
             >
@@ -132,6 +147,45 @@ const rotuloSelo = (estoque?: number) => {
               {{ p.estoque ?? t('painelProdutos.desconhecido') }}
             </td>
             <td
+              class="tipo"
+              :class="{ 'com-selo-tipo': p.tipo === 'DESTAQUE' || p.tipo === 'IMPORTADO' }"
+              role="cell"
+              :data-rotulo="t('painelProdutos.tipo')"
+            >
+              <KBadge
+                v-if="p.tipo === 'DESTAQUE'"
+                tipo="destaque"
+              >
+                {{ t('selo.destaque') }}
+              </KBadge>
+              <KBadge
+                v-else-if="p.tipo === 'IMPORTADO'"
+                tipo="importado"
+              >
+                {{ t('selo.importado') }}
+              </KBadge>
+              <span
+                v-else
+                class="secundario"
+              >{{ p.tipo === 'NORMAL' ? t('painelProdutos.tipoNormal') : t('painelProdutos.desconhecido') }}</span>
+              <!-- só no card do celular, no lugar das colunas Tipo e Pontos -->
+              <span
+                v-if="p.tipo === 'DESTAQUE' && p.pontuacao !== undefined"
+                class="pontos-card"
+              >
+                <strong>{{ t('painelProdutos.pontosValor', p.pontuacao) }}</strong>
+                <span class="caption secundario">{{ t('painelProdutos.pontosLegenda') }}</span>
+              </span>
+            </td>
+            <td
+              class="body numero pontos"
+              :class="{ secundario: p.tipo !== 'DESTAQUE' || p.pontuacao === undefined }"
+              role="cell"
+              :data-rotulo="t('painelProdutos.pontos')"
+            >
+              {{ p.tipo === 'DESTAQUE' ? (p.pontuacao ?? t('painelProdutos.desconhecido')) : t('painelProdutos.desconhecido') }}
+            </td>
+            <td
               class="situacao"
               role="cell"
             >
@@ -159,7 +213,7 @@ const rotuloSelo = (estoque?: number) => {
               </KButton>
               <KButton
                 variante="texto"
-                :to="`/vendedor/estoque?codigo=${p.codigo}`"
+                :to="`/vendedor/estoque?codigo=${p.codigo}&aba=baixa`"
                 :aria-label="t('painelProdutos.baixaProduto', { codigo: p.codigo })"
               >
                 {{ t('painelProdutos.baixa') }}
@@ -169,6 +223,8 @@ const rotuloSelo = (estoque?: number) => {
         </tbody>
       </table>
     </div>
+
+    <PainelReajusteImportados />
   </div>
 </template>
 
@@ -205,11 +261,17 @@ td {
 tbody tr:last-child > * { border-bottom: 0; }
 thead th { background: var(--color-bg-page); }
 .numero { font-variant-numeric: tabular-nums; }
+.secundario { color: var(--color-text-secondary); }
+.pontos-card,
+.aviso-cards { display: none; }
 .acoes { white-space: nowrap; }
 .vazio { padding: var(--spacing-8) var(--spacing-4); text-align: center; color: var(--color-text-secondary); }
 
 /* no celular cada linha da tabela vira um card, sem repetir o markup */
 @media (max-width: 767px) {
+  .aviso-tabela { display: none; }
+  .aviso-cards { display: inline; }
+
   .tabela-caixa {
     overflow: visible;
     border: 0;
@@ -244,6 +306,23 @@ thead th { background: var(--color-bg-page); }
   th,
   td { display: block; padding: 0; border: 0; }
 
+  /* Os cards só reservam a linha do tipo para produtos com selo. */
+  .codigo { order: 1; }
+  .situacao { order: 2; }
+  .tipo { order: 3; }
+  .preco { order: 4; }
+  .estoque { order: 5; }
+  .acoes { order: 6; }
+  .pontos { display: none; }
+  .tipo:not(.com-selo-tipo) { display: none; }
+  .tipo.com-selo-tipo {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+  .pontos-card { display: inline-flex; align-items: baseline; gap: var(--spacing-2); }
+
   .codigo,
   .preco,
   .estoque {
@@ -266,8 +345,6 @@ thead th { background: var(--color-bg-page); }
   }
 
   .situacao { justify-self: end; }
-  .preco { grid-row: 2; }
-  .estoque { grid-row: 2; }
 
   .acoes {
     display: flex;

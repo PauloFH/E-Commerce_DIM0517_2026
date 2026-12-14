@@ -6,6 +6,7 @@ import br.ufrn.imd.ecommerce.produto.EstoqueSaiu;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.BuscarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.CadastrarProdutoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.dto.MovimentoEstoqueDto;
+import br.ufrn.imd.ecommerce.produto.aplicacao.dto.ReajustarPrecoDto;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ProdutoRepository;
 import br.ufrn.imd.ecommerce.produto.aplicacao.porta.ResultadoBaixa;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.DadosInvalidosException;
@@ -13,13 +14,17 @@ import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteExceptio
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoJaExisteException;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.produto.dominio.modelo.Produto;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.ReajustePreco;
+import br.ufrn.imd.ecommerce.produto.dominio.modelo.TipoProduto;
 import br.ufrn.imd.ecommerce.produto.estoque.BaixaDeEstoque;
 import br.ufrn.imd.ecommerce.produto.estoque.ItemBaixado;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -94,9 +99,10 @@ public final class ProdutoService implements BaixaDeEstoque {
     }
 
     /**
-     * Cadastra um produto com estoque zero, sem substituir códigos existentes.
+     * Cadastra um produto com estoque zero, sem substituir códigos existentes. O tipo ausente vira
+     * NORMAL; o destaque começa com 10 pontos e o importado não tem pontuação.
      *
-     * @param dados código e preço do produto
+     * @param dados código, preço e tipo opcional do produto
      * @return produto cadastrado com estoque zero
      * @throws ConstraintViolationException se algum campo for inválido
      * @throws DadosInvalidosException se a entrada for nula
@@ -104,13 +110,55 @@ public final class ProdutoService implements BaixaDeEstoque {
      */
     public Produto cadastrar(CadastrarProdutoDto dados) {
         validar(dados);
-        Produto produto = new Produto(dados.codigo(), dados.preco(), 0);
+        TipoProduto tipo = dados.tipo() == null ? TipoProduto.NORMAL : dados.tipo();
+        Produto produto =
+                new Produto(dados.codigo(), dados.preco(), 0, tipo, tipo.getPontuacaoInicial());
 
         if (!repository.inserir(produto)) {
             throw new ProdutoJaExisteException("produto.ja.existe", dados.codigo());
         }
 
         return produto;
+    }
+
+    /**
+     * Consulta os preços vigentes ou calcula a prévia sem alterar os produtos.
+     *
+     * @param taxa taxa percentual positiva, ou nula para consultar os preços vigentes
+     * @return preços em ordem crescente de código
+     */
+    public List<ReajustePreco> consultarReajuste(BigDecimal taxa) {
+        if (taxa == null) {
+            return repository.listarImportados().stream()
+                    .map(produto ->
+                            new ReajustePreco(
+                                    produto.getCodigo(), produto.getPreco(), produto.getPreco()))
+                    .toList();
+        }
+
+        validar(new ReajustarPrecoDto(taxa));
+        try {
+            return repository.listarImportados().stream()
+                    .map(produto -> ReajustePreco.calcular(produto, taxa))
+                    .toList();
+        } catch (ArithmeticException exception) {
+            throw new DadosInvalidosException("produto.reajuste.preco.limite.excedido");
+        }
+    }
+
+    /**
+     * Aplica a taxa a todos os importados. Cada chamada bem-sucedida reaplica a taxa.
+     *
+     * @param dados taxa percentual positiva
+     * @return preços anteriores e gravados, em ordem crescente de código
+     */
+    public List<ReajustePreco> reajustar(ReajustarPrecoDto dados) {
+        validar(dados);
+        try {
+            return repository.reajustarImportados(dados.taxa());
+        } catch (ArithmeticException exception) {
+            throw new DadosInvalidosException("produto.reajuste.preco.limite.excedido");
+        }
     }
 
     /**
@@ -197,7 +245,10 @@ public final class ProdutoService implements BaixaDeEstoque {
                         .forEach((codigo, produto) ->
                                 itens.put(
                                         codigo,
-                                        new ItemBaixado(produto.getPreco(), produto.getEstoque())));
+                                        new ItemBaixado(
+                                                produto.getPreco(),
+                                                produto.getEstoque(),
+                                                produto.getPontuacao())));
                 yield itens;
             }
             case ResultadoBaixa.ProdutoInexistente inexistente ->
