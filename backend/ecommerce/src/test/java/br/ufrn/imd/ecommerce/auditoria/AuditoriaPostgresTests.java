@@ -11,6 +11,7 @@ import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.CadastrarProdu
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.requisicao.MovimentoEstoqueRequest;
 import br.ufrn.imd.ecommerce.produto.adaptador.api.dto.resposta.EstoqueMovimentadoDto;
 import br.ufrn.imd.ecommerce.produto.dominio.excecao.EstoqueInsuficienteException;
+import br.ufrn.imd.ecommerce.produto.dominio.excecao.ProdutoNaoEncontradoException;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.VendaApi;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.ItemVendaRequest;
 import br.ufrn.imd.ecommerce.venda.adaptador.api.dto.requisicao.VendaRequest;
@@ -41,9 +42,8 @@ class AuditoriaPostgresTests {
                 var vendas = aplicacao.getBean(VendaApi.class);
                 var jdbc = aplicacao.getBean(JdbcClient.class);
 
-                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE, null));
+                produtos.cadastrar(new CadastrarProdutoRequest(1, BigDecimal.ONE, null, 10));
                 produtos.cadastrar(new CadastrarProdutoRequest(2, BigDecimal.ONE, null));
-                produtos.entrada(1, new MovimentoEstoqueRequest(10));
                 produtos.entrada(2, new MovimentoEstoqueRequest(7));
                 produtos.saida(1, new MovimentoEstoqueRequest(2));
                 await().untilAsserted(() ->
@@ -64,10 +64,13 @@ class AuditoriaPostgresTests {
                                 aplicacao.getBean(PlatformTransactionManager.class));
                 transacao.executeWithoutResult(status -> {
                     produtos.entrada(1, new MovimentoEstoqueRequest(1));
+                    produtos.cadastrar(new CadastrarProdutoRequest(3, BigDecimal.ONE, null, 20));
                     status.setRollbackOnly();
                 });
 
                 assertThat(produtos.consultar(1).getBody().estoque()).isEqualTo(8);
+                assertThatThrownBy(() -> produtos.consultar(3))
+                        .isInstanceOf(ProdutoNaoEncontradoException.class);
                 assertThat(contar(jdbc, "SELECT count(*) FROM event_publication")).isEqualTo(3);
 
                 var pedidoInvalido = new VendaRequest(List.of(new ItemVendaRequest(1, 9)));

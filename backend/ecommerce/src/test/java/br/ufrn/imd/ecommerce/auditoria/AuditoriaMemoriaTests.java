@@ -48,8 +48,7 @@ class AuditoriaMemoriaTests {
 
     @Test
     void registraEntradaSaidaEVendaAgrupada(Scenario scenario) {
-        produtos.cadastrar(new CadastrarProdutoRequest(321, new BigDecimal("2.50"), null));
-        produtos.entrada(321, new MovimentoEstoqueRequest(10));
+        produtos.cadastrar(new CadastrarProdutoRequest(321, new BigDecimal("2.50"), null, 10));
         produtos.saida(321, new MovimentoEstoqueRequest(2));
         assertThatThrownBy(() -> produtos.saida(321, new MovimentoEstoqueRequest(0)))
                 .isInstanceOf(ConstraintViolationException.class);
