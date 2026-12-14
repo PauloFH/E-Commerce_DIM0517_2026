@@ -20,8 +20,8 @@ export function useLoja() {
   }
 
   return {
-    cadastrarProduto: (codigo: number, preco: number, tipo: TipoProduto = 'NORMAL') =>
-      chamar<Produto>('/loja/produto', 'POST', { codigo, preco, tipo }),
+    cadastrarProduto: (codigo: number, preco: number, tipo: TipoProduto = 'NORMAL', estoque?: number) =>
+      chamar<Produto>('/loja/produto', 'POST', { codigo, preco, tipo, estoque }),
     consultarReajuste: (taxa?: number) => {
       const rota = '/loja/produto/reajuste'
       return chamar<ProdutoReajustado[]>(taxa === undefined ? rota : `${rota}?taxa=${encodeURIComponent(taxa)}`, 'GET')
