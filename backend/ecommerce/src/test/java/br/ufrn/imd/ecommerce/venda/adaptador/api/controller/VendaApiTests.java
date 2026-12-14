@@ -92,17 +92,32 @@ class VendaApiTests {
 
     @Test
     void codigoRepetidoNaoDeixaEstoqueNegativo() throws Exception {
-        int a = cadastrar("10", 5);
-        vender(corpo(a, 3, a, 3))
+        int repetido = cadastrar("10", 8);
+        var esperado = "{\"erro\":\"Estoque insuficiente para o produto " + repetido + "\"}";
+
+        vender(corpo(repetido, 5, repetido, 5))
                 .andExpect(status().isConflict())
-                .andExpect(
-                        content()
-                                .json(
-                                        "{\"erro\":\"Estoque insuficiente para o produto "
-                                                + a
-                                                + "\"}",
-                                        true));
-        assertThat(estoque(a)).isEqualTo(5);
+                .andExpect(content().string(esperado));
+        assertThat(estoque(repetido)).isEqualTo(8);
+    }
+
+    @Test
+    void faltaDeEstoqueDoProdutoRepetidoTambemPreservaOOutroProduto() throws Exception {
+        int outro = cadastrar("10", 13);
+        int repetido = cadastrar("10", 8);
+        var esperado = "{\"erro\":\"Estoque insuficiente para o produto " + repetido + "\"}";
+
+        vender(
+                        """
+                        {"itens":[{"codigo":%d,"quantidade":1},
+                                  {"codigo":%d,"quantidade":5},
+                                  {"codigo":%d,"quantidade":5}]}
+                        """
+                                .formatted(outro, repetido, repetido))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(esperado));
+        assertThat(estoque(outro)).isEqualTo(13);
+        assertThat(estoque(repetido)).isEqualTo(8);
     }
 
     @ParameterizedTest
