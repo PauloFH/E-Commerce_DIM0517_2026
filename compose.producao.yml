@@ -43,8 +43,26 @@ services:
       traefik.enable: "true"
       traefik.docker.network: ${PROXY_REDE:?Defina PROXY_REDE}
       traefik.http.routers.kompraki.rule: Host(`kompraki.com.br`) || Host(`www.kompraki.com.br`)
+      traefik.http.routers.kompraki.priority: "10"
       traefik.http.routers.kompraki.entrypoints: websecure
       traefik.http.routers.kompraki.tls.certresolver: ${PROXY_CERTRESOLVER:?Defina PROXY_CERTRESOLVER}
+      traefik.http.routers.kompraki.service: kompraki
+      # a API não tem login: no ar, o painel do vendedor e todo método que altera dados pedem senha.
+      # A regra vale para qualquer caminho, então um caminho torto (ex. /loja/x/../produto) cai aqui, e não no router aberto.
+      traefik.http.routers.kompraki-vendedor.rule: (Host(`kompraki.com.br`) || Host(`www.kompraki.com.br`)) && (PathPrefix(`/vendedor`) || (!Method(`GET`) && !Method(`HEAD`)))
+      traefik.http.routers.kompraki-vendedor.priority: "20"
+      traefik.http.routers.kompraki-vendedor.entrypoints: websecure
+      traefik.http.routers.kompraki-vendedor.tls.certresolver: ${PROXY_CERTRESOLVER:?Defina PROXY_CERTRESOLVER}
+      traefik.http.routers.kompraki-vendedor.middlewares: kompraki-vendedor
+      traefik.http.routers.kompraki-vendedor.service: kompraki
+      traefik.http.middlewares.kompraki-vendedor.basicauth.users: ${VENDEDOR_AUTH:?Defina VENDEDOR_AUTH}
+      traefik.http.middlewares.kompraki-vendedor.basicauth.realm: Painel do vendedor
+      # a venda é do cliente: só o caminho exato fica aberto
+      traefik.http.routers.kompraki-venda.rule: (Host(`kompraki.com.br`) || Host(`www.kompraki.com.br`)) && Path(`/loja/venda`) && Method(`POST`)
+      traefik.http.routers.kompraki-venda.priority: "30"
+      traefik.http.routers.kompraki-venda.entrypoints: websecure
+      traefik.http.routers.kompraki-venda.tls.certresolver: ${PROXY_CERTRESOLVER:?Defina PROXY_CERTRESOLVER}
+      traefik.http.routers.kompraki-venda.service: kompraki
       traefik.http.services.kompraki.loadbalancer.server.port: "3000"
     depends_on:
       - api
