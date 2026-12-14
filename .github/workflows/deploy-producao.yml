@@ -110,6 +110,9 @@ jobs:
         env:
           BANCO_USUARIO: ci
           BANCO_VOLUME: kompraki-w7-ci
+          # no runner não há proxy: uma rede descartável satisfaz o compose
+          PROXY_REDE: kompraki-w7-ci-proxy
+          PROXY_CERTRESOLVER: ci
         run: |
           export BANCO_SENHA
           BANCO_SENHA=$(openssl rand -hex 24)
@@ -130,10 +133,12 @@ jobs:
             fi
             "${compose[@]}" down || true
             docker volume rm "$BANCO_VOLUME" || true
+            docker network rm "$PROXY_REDE" || true
           }
           trap limpar EXIT
 
           docker volume create "$BANCO_VOLUME"
+          docker network create "$PROXY_REDE"
           "${compose[@]}" pull banco
           "${compose[@]}" up -d --pull never api
           fim=$((SECONDS + 120))

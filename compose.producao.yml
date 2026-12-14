@@ -35,8 +35,24 @@ services:
       NUXT_API_BASE: http://api:8080
     ports:
       - "127.0.0.1:${FRONT_PORTA:-3000}:3000"
+    # o proxy reverso da VPS (Traefik em container) só alcança quem está na rede dele
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_REDE:?Defina PROXY_REDE}
+      traefik.http.routers.kompraki.rule: Host(`kompraki.com.br`) || Host(`www.kompraki.com.br`)
+      traefik.http.routers.kompraki.entrypoints: websecure
+      traefik.http.routers.kompraki.tls.certresolver: ${PROXY_CERTRESOLVER:?Defina PROXY_CERTRESOLVER}
+      traefik.http.services.kompraki.loadbalancer.server.port: "3000"
     depends_on:
       - api
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_REDE:?Defina PROXY_REDE}
 
 volumes:
   dados-banco:
