@@ -46,7 +46,7 @@ Os comandos do dia a dia estão no `justfile` da raiz. O CI usa os mesmos comand
 | `just verificar` | Roda as checagens completas do projeto (`verificar-back` e `verificar-front` fazem um lado só) |
 | `just testar` | Roda os testes do back e do front (`testar-back` e `testar-front` fazem um lado só) |
 | `just testar-unitarios` | Roda os testes unitários dos serviços da camada de aplicação do back |
-| `just testar-api [base]` | Roda por Docker (imagem do Hurl fixada) a suíte de `testes-api/` contra uma API já no ar (padrão `http://localhost:8080`) e grava o relatório JUnit em `testes-api/relatorio/junit.xml`. No Docker Desktop (macOS e Windows) precisa da rede host habilitada. Cada execução cadastra os mesmos códigos, então use uma API com armazenamento em memória recém-iniciada |
+| `just testar-api [base]` | Roda por Docker (imagem do Hurl fixada) a suíte de `testes-api/` contra uma API já no ar (padrão `http://localhost:8080`) e grava o relatório JUnit em `testes-api/relatorio/junit.xml`. No Docker Desktop (macOS e Windows) precisa da rede host habilitada. Cada execução cadastra os mesmos códigos, então use uma instância de teste com armazenamento vazio |
 | `just testar-pipeline` | Testa o `scripts/proxima-rel.sh`, que calcula a próxima tag `rel`, em repositórios temporários. No Windows precisa do Git Bash |
 | `just qualidade [arquivo]` | Roda o PMD (back) e o ESLint (front) e grava os achados em `arquivo` (padrão `quality.txt`, na raiz); não falha quando há achados. No Windows precisa do Git Bash |
 
@@ -270,3 +270,34 @@ A sequência que mostra os três workflows juntos está registrada na issue #32:
 - **Branches:** GitFlow com `main`, `develop`, `feature/<nº>-...` (inclusive para correções), `release/<X.Y>` e `hotfix/...`, sempre com o número da issue no nome, e nenhuma branch é apagada.
 - **Estabilização:** toda estabilização começa com a `release/<X.Y>`, criada da `develop` mais atual. O primeiro commit dela fixa a versão e recebe a tag `rc-<X.Y>.0`. Cada correção sai de uma `feature/<nº>-...` criada da release e entra nela por PR. Depois do merge, a correção ganha a próxima tag `rc-<X.Y>.<n>` e volta para a `develop` por uma `feature/<nº>-integra-rc-...` criada da `develop`, que recebe o merge da release. A release nunca recebe a `develop`, nem pelo botão "Update branch". As funcionalidades da versão seguinte continuam na `develop`.
 - **Commits:** `gitmoji tipo(escopo): descrição (#nº)`, com escopo `backend` ou `frontend` quando a mudança é de um lado só. Exemplo: `:sparkles: feat(backend): saída de estoque (#8)`.
+
+## Produção
+
+A loja responde em [kompraki.com.br](https://kompraki.com.br) e o Nuxt encaminha `/loja/**` para a API na rede interna do Compose. O [W7](.github/workflows/deploy-producao.yml) roda a partir de `develop` depois que o W6 publica uma tag com sucesso. O W7 seleciona a maior `rel-X.Y.Z`, compila as duas imagens arm64 a partir do commit da tag e roda `just testar-api` com PostgreSQL descartável antes de publicar no GHCR. Os deploys são serializados.
+
+### Configuração inicial
+
+1. Confira o DNS de `kompraki.com.br` e `www`, o certificado HTTPS e o proxy reverso existente. Aponte o proxy para a porta de loopback do front (padrão `127.0.0.1:3000`). O Compose publica apenas essa porta.
+2. Antes da troca, preserve o stack existente e verifique o backup do banco. O Compose requer um volume externo em `BANCO_VOLUME` e usa PostgreSQL 18. Confirme o nome, a versão e o caminho dos dados do volume atual antes de reutilizá-lo. Para uma instalação nova, crie o volume explicitamente. Guarde `BANCO_VOLUME`, `BANCO_USUARIO`, `BANCO_SENHA` e, se necessário, `FRONT_PORTA` em um `.env` na VPS com modo `600`. O banco esperado se chama `kompraki`. As credenciais de um banco existente precisam corresponder às que ele já usa.
+3. Instale `compose.producao.yml` e `scripts/deploy-producao.sh` juntos, preservando a estrutura. A conta inicial é `kywal`. Ela precisa acessar o Docker Compose, escrever no diretório do deploy e ter `bash`, `flock`, `curl` e `jq`. Use um par de chaves exclusivo para o W7. Para um checkout instalado em `/srv/kompraki`, registre a chave pública no `authorized_keys` de `kywal` com estas opções, usando a chave pública real no lugar do exemplo.
+
+   ```text
+   restrict,command="/usr/bin/bash /srv/kompraki/scripts/deploy-producao.sh" ssh-ed25519 CHAVE_PUBLICA_DO_W7
+   ```
+
+4. Em **Settings → Environments → producao**, adicione os segredos `DEPLOY_HOST` (inicialmente `137.131.174.189`) e `DEPLOY_SSH_KEY` (chave privada do W7 apta a uso não interativo). Configure `DEPLOY_USER=kywal` e `DEPLOY_KNOWN_HOSTS` como variáveis do ambiente. A segunda variável recebe a linha completa de `known_hosts` para o IP configurado, com a chave do servidor conferida contra a impressão digital fornecida pelo administrador. Permita deploy pela branch `develop` sem aprovação manual para automatizar as releases.
+5. Garanta que `ghcr.io/paulofh/kompraki-api` e `ghcr.io/paulofh/kompraki-front` possam ser publicados pelo Actions e baixados pela conta de deploy na VPS. Se o GHCR criar os pacotes privados no primeiro push, configure a visibilidade ou o acesso de leitura antes de repetir o deploy. As credenciais de leitura de pacotes privados ficam na VPS.
+
+### Reimplantar ou voltar uma versão
+
+Em **Actions → Deploy de produção → Run workflow**, selecione `develop` e informe a tag. O equivalente pelo terminal é:
+
+```bash
+gh workflow run deploy-producao.yml --ref develop -f tag=rel-1.0.0
+```
+
+Use o disparo manual para as tags `rel-1.0.0` e `rel-1.0.1`, que já existiam antes do W7. O próximo merge que publicar uma tag pelo W6 demonstra o gatilho automático.
+
+A VPS aplica a tag, verifica o front e uma consulta de estoque por HTTPS e grava a última versão saudável em `.deploy/versao-ativa`. Se a atualização falhar, o script tenta restaurar as imagens registradas, verifica a recuperação e o W7 termina com falha. Preserve essas imagens no Docker da VPS. No primeiro deploy, a recuperação remove os containers novos da aplicação e preserva o banco. Se estiver substituindo um stack existente, mantenha um caminho de retorno para ele durante a troca. Confira a compatibilidade das migrações com a versão anterior, pois o rollback troca só as imagens.
+
+No aceite, confira o HTTPS do front e da API, as imagens arm64 no GHCR, o rollback por disparo manual, a ausência de porta pública do Postgres e um W6 com falha sem publicação ou deploy pelo W7. Rode `bash scripts/deploy-producao.test.sh` para testar os caminhos de recuperação localmente.
