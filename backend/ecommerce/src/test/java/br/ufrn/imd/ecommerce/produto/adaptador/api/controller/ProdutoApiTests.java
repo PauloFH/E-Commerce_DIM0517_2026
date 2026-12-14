@@ -54,6 +54,58 @@ class ProdutoApiTests {
                 .andExpect(jsonPath("$.estoque").value(25));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "0", "20"})
+    void cadastraComEstoqueInicial(String estoque) throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+        int saldo = estoque.equals("null") ? 0 : Integer.parseInt(estoque);
+
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":%d,\"preco\":59.90,\"estoque\":%s}"
+                                                .formatted(codigo, estoque)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estoque").value(saldo));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estoque").value(saldo));
+    }
+
+    @Test
+    void recusaEstoqueInicialNegativo() throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":%d,\"preco\":59.90,\"estoque\":-1}"
+                                                .formatted(codigo)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("estoque"))
+                .andExpect(
+                        jsonPath("$.erros[0].chave").value("produto.estoque.inicial.nao.negativo"));
+        mvc.perform(get("/loja/produto/{codigo}/estoque", codigo)).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2.5", "\"20\"", "true", "2147483648"})
+    void recusaEstoqueInicialForaDoTipoInteiro(String estoque) throws Exception {
+        int codigo = CODIGOS.incrementAndGet();
+
+        mvc.perform(
+                        post("/loja/produto")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"codigo\":%d,\"preco\":59.90,\"estoque\":%s}"
+                                                .formatted(codigo, estoque)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigoErro").value("requisicao.json.invalido"));
+        assertThat(repository.buscar(codigo)).isEmpty();
+    }
+
     @Test
     void consultaEAplicaReajusteApenasComTaxaValida() throws Exception {
         mvc.perform(get("/loja/produto/reajuste"))

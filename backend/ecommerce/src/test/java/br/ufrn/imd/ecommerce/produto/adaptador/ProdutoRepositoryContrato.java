@@ -53,6 +53,15 @@ public abstract class ProdutoRepositoryContrato {
     }
 
     @Test
+    void insereComEstoqueInicial() {
+        assertThat(repository.inserir(new Produto(3, BigDecimal.ONE, 20))).isTrue();
+        assertThat(repository.inserir(new Produto(4, BigDecimal.ONE, 0))).isTrue();
+
+        assertThat(repository.buscar(3).orElseThrow().getEstoque()).isEqualTo(20);
+        assertThat(repository.buscar(4).orElseThrow().getEstoque()).isZero();
+    }
+
+    @Test
     void guardaTipoEPontuacaoEOsPreservaNasMovimentacoes() {
         repository.inserir(new Produto(4, BigDecimal.ONE, 50, TipoProduto.DESTAQUE, 10));
         assertThat(repository.buscar(1).orElseThrow().getTipo()).isEqualTo(TipoProduto.NORMAL);

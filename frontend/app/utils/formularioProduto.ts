@@ -1,5 +1,5 @@
 // o código vira Integer no backend
-const MAIOR_CODIGO = 2_147_483_647
+const MAIOR_INTEIRO = 2_147_483_647
 // NUMERIC(12,2) da tabela de produtos
 const MAIOR_CENTAVOS = 999_999_999_999
 
@@ -9,7 +9,7 @@ export type ErroPreco = 'obrigatorio' | 'negativo' | 'acimaDoLimite'
 export function validarCodigo(texto: string): ErroCodigo | null {
   const limpo = texto.trim()
   if (!limpo) return 'obrigatorio'
-  return /^[1-9]\d*$/.test(limpo) && Number(limpo) <= MAIOR_CODIGO ? null : 'invalido'
+  return /^[1-9]\d*$/.test(limpo) && Number(limpo) <= MAIOR_INTEIRO ? null : 'invalido'
 }
 
 /** Lê os dígitos como centavos, distinguindo campo vazio, zero e sinal negativo. */
@@ -27,4 +27,12 @@ export function validarPreco(centavos: ReturnType<typeof centavosDe>): ErroPreco
   if (centavos === null) return 'obrigatorio'
   if (centavos === 'negativo' || centavos < 0) return 'negativo'
   return centavos > MAIOR_CENTAVOS ? 'acimaDoLimite' : null
+}
+
+/** Interpreta o estoque inicial em unidades. Um campo vazio representa zero. */
+export function estoqueInicialDe(texto: string): number | null {
+  const limpo = texto.trim()
+  if (!limpo) return 0
+  if (!/^\d+$/.test(limpo) || Number(limpo) > MAIOR_INTEIRO) return null
+  return Number(limpo)
 }

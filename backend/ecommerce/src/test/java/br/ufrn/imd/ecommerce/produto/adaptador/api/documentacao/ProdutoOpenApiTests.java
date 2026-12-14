@@ -21,6 +21,26 @@ class ProdutoOpenApiTests {
     @Autowired private MockMvc mvc;
 
     @Test
+    void documentaEstoqueInicialOpcional() throws Exception {
+        String schema = "$.components.schemas.CadastrarProdutoRequest";
+        String estoque = schema + ".properties.estoque";
+
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto'].post.requestBody.content['application/json'].schema.required")
+                                .value(containsInAnyOrder("codigo", "preco")))
+                .andExpect(jsonPath(estoque + ".type").value(containsInAnyOrder("integer", "null")))
+                .andExpect(jsonPath(estoque + ".minimum").value(0))
+                .andExpect(jsonPath(estoque + ".default").value(0))
+                .andExpect(
+                        jsonPath(
+                                        "$.paths['/loja/produto'].post.responses['201'].content['application/json'].example.estoque")
+                                .value(20));
+    }
+
+    @Test
     void interfacePublicaComSchemasERespostasDeProduto() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
@@ -124,9 +144,6 @@ class ProdutoOpenApiTests {
                 .andExpect(
                         jsonPath("$.components.schemas.EstoqueDto.properties.codigo.type")
                                 .value("integer"))
-                .andExpect(
-                        jsonPath("$.components.schemas.CadastrarProdutoRequest.properties.estoque")
-                                .doesNotExist())
                 .andExpect(
                         jsonPath(
                                         "$.paths['/loja/produto/{codigo}/estoque'].get.responses['200'].content['application/json'].schema['$ref']")

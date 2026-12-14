@@ -38,6 +38,7 @@ public class ProdutoController implements ProdutoApi {
 
     /** {@inheritDoc} */
     @Override
+    @Transactional
     public ResponseEntity<ProdutoDto> cadastrar(CadastrarProdutoRequest request) {
         exigirCorpo(request);
         var produto = service.cadastrar(mapper.paraCadastro(request));

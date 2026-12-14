@@ -112,11 +112,11 @@ Os DTOs HTTP são convertidos em entradas da aplicação pelo MapStruct; não s�
 
 ## Contrato HTTP
 
-O código e as quantidades de entrada, saída e venda devem ser positivos. O preço pode ser zero e não pode ser negativo. O cadastro recebe código, preço e, opcionalmente, `tipo` (`NORMAL`, o padrão, `DESTAQUE` ou `IMPORTADO`) e sempre cria o produto com estoque zero; um `tipo` desconhecido responde 400, inclusive número ou texto numérico como `1` e `"1"`. O produto `DESTAQUE` nasce com `pontuacao` 10. Produtos `NORMAL` e `IMPORTADO` têm `pontuacao` nula. Valores monetários são expressos em reais; estoque e quantidade em unidades inteiras. Campos inteiros JSON não aceitam decimais, strings ou booleanos, mesmo strings numéricas como `"10"`; o `preco` também não aceita strings nem booleanos, como `"59.90"`.
+O código e as quantidades de entrada, saída e venda devem ser positivos. O preço pode ser zero e não pode ser negativo. O cadastro recebe código, preço e, opcionalmente, `tipo` (`NORMAL`, o padrão, `DESTAQUE` ou `IMPORTADO`) e `estoque` (inteiro não negativo, com padrão zero quando ausente ou nulo). Estoque inicial negativo responde 400 sem criar o produto. Estoque inicial positivo gera um movimento de entrada na auditoria. Um `tipo` desconhecido responde 400, inclusive número ou texto numérico como `1` e `"1"`. O produto `DESTAQUE` nasce com `pontuacao` 10. Produtos `NORMAL` e `IMPORTADO` têm `pontuacao` nula. Valores monetários são expressos em reais; estoque e quantidade em unidades inteiras. Campos inteiros JSON não aceitam decimais, strings ou booleanos, mesmo strings numéricas como `"10"`; o `preco` também não aceita strings nem booleanos, como `"59.90"`.
 
 | Operação | Entrada | Sucesso | Erros |
 |---|---|---|---|
-| `POST /loja/produto` | `codigo`, `preco`, `tipo` (opcional) | 201 com `codigo`, `preco`, `estoque: 0`, `tipo`, `pontuacao` | 400, 409 |
+| `POST /loja/produto` | `codigo`, `preco`, `tipo` e `estoque` opcionais | 201 com `codigo`, `preco`, `estoque`, `tipo`, `pontuacao` | 400, 409 |
 | `GET /loja/produto/reajuste` | `taxa` opcional na query | 200 com os preços vigentes ou a prévia dos importados, em ordem crescente de código | 400 |
 | `PUT /loja/produto/reajuste` | `taxa` percentual positiva | 200 com os preços anteriores e gravados dos importados, em ordem crescente de código | 400 |
 | `GET /loja/produto/{codigo}/estoque` | Código na rota | 200 com `codigo`, `estoque`, `tipo` e `pontuacao` (nula para `NORMAL` e `IMPORTADO`), sem `preco` | 400, 404 |
@@ -131,7 +131,7 @@ Por exemplo, `PUT /loja/produto/reajuste` com `{"taxa": 10.5}` transforma o pre�
 ```bash
 curl -i http://localhost:8080/loja/produto \
   -H 'Content-Type: application/json' \
-  -d '{"codigo":123,"preco":59.90}'
+  -d '{"codigo":123,"preco":59.90,"estoque":20}'
 
 curl http://localhost:8080/loja/produto/123/estoque
 

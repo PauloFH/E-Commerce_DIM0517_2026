@@ -34,7 +34,8 @@ class MensagensTests {
     void todaChaveUsadaNoCodigoExisteNosDoisIdiomas() throws IOException {
         Set<String> usadas = chavesUsadasNoCodigo();
 
-        assertThat(usadas).contains("produto.nao.encontrado");
+        assertThat(usadas)
+                .contains("produto.nao.encontrado", "produto.estoque.inicial.nao.negativo");
         assertThat(chaves("/messages.properties")).containsAll(usadas);
         assertThat(chaves("/messages_en.properties")).containsAll(usadas);
     }

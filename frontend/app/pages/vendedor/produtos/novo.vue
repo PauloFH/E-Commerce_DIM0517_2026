@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProblemDetail, TipoProduto } from '~/utils/api'
-import { centavosDe, validarCodigo, validarPreco } from '~/utils/formularioProduto'
+import { centavosDe, estoqueInicialDe, validarCodigo, validarPreco } from '~/utils/formularioProduto'
 
 definePageMeta({ layout: 'vendedor' })
 
@@ -13,12 +13,14 @@ interface Mensagem { chave: string, parametros?: Record<string, unknown> }
 
 const codigoTexto = ref('')
 const precoDigitado = ref('')
+const estoqueTexto = ref('0')
 const centavos = computed(() => centavosDe(precoDigitado.value))
 const erroCodigo = ref<Mensagem | null>(null)
 const erroPreco = ref<Mensagem | null>(null)
+const erroEstoque = ref<Mensagem | null>(null)
 const erroGeral = ref<Mensagem | null>(null)
 const tipo = ref<TipoProduto>('NORMAL')
-const criado = ref<{ codigo: number, pontos: number | null } | null>(null)
+const criado = ref<{ codigo: number, estoque: number, pontos: number | null } | null>(null)
 const enviando = ref(false)
 
 const tipoId = useId()
@@ -51,6 +53,10 @@ watch(codigoTexto, () => {
   erroCodigo.value = null
 })
 
+watch(estoqueTexto, () => {
+  erroEstoque.value = null
+})
+
 const codigoPrevia = computed(() => (validarCodigo(codigoTexto.value) ? null : Number(codigoTexto.value)))
 
 // o detail da API ainda vem como chave
@@ -62,7 +68,9 @@ function mostrarErroDaApi(problema: ProblemDetail, codigo: number) {
   // no 400 o campo vem como caminho (ex.: dados.preco); vale o último trecho
   const codigoInvalido = problema.erros?.some(e => e.campo.split('.').pop() === 'codigo')
   const precoInvalido = problema.erros?.find(e => e.campo.split('.').pop() === 'preco')
-  if (problema.status === 400 && (codigoInvalido || precoInvalido)) {
+  const estoqueInvalido = problema.erros?.some(e => e.campo.split('.').pop() === 'estoque')
+  if (problema.status === 400 && (codigoInvalido || precoInvalido || estoqueInvalido)) {
+    if (estoqueInvalido) erroEstoque.value = { chave: 'paginas.novoProduto.erros.estoqueInvalido' }
     if (codigoInvalido) erroCodigo.value = { chave: 'paginas.novoProduto.erros.codigoInvalido' }
     if (precoInvalido) {
       erroPreco.value = {
@@ -79,7 +87,7 @@ function mostrarErroDaApi(problema: ProblemDetail, codigo: number) {
 // guarda a chave, e não o texto, para a mensagem acompanhar a troca de idioma
 const traduzir = (m: Mensagem | null) => (m ? t(m.chave, m.parametros ?? {}) : undefined)
 
-function validar(): number | null {
+function validar(): { centavos: number, estoque: number } | null {
   const codigo = validarCodigo(codigoTexto.value)
   erroCodigo.value = codigo === 'obrigatorio'
     ? { chave: 'paginas.novoProduto.erros.codigoObrigatorio' }
@@ -97,8 +105,11 @@ function validar(): number | null {
     erroPreco.value = { chave: 'paginas.novoProduto.erros.precoAcimaDoLimite', parametros: { maximo: formatarPreco(9_999_999_999.99, locale.value) } }
   }
 
-  if (erroCodigo.value || erroPreco.value || typeof valor !== 'number') return null
-  return valor
+  const estoque = estoqueInicialDe(estoqueTexto.value)
+  erroEstoque.value = estoque === null ? { chave: 'paginas.novoProduto.erros.estoqueInvalido' } : null
+
+  if (erroCodigo.value || erroPreco.value || estoque === null || typeof valor !== 'number') return null
+  return { centavos: valor, estoque }
 }
 
 async function cadastrar() {
@@ -107,21 +118,23 @@ async function cadastrar() {
   const valor = validar()
   if (valor === null || enviando.value) return
 
-  const enviado = { texto: codigoTexto.value, preco: precoDigitado.value, tipo: tipo.value }
+  const enviado = { texto: codigoTexto.value, preco: precoDigitado.value, estoque: estoqueTexto.value, tipo: tipo.value }
   const codigo = Number(enviado.texto.trim())
   enviando.value = true
   try {
-    const produto = await cadastrarProduto(codigo, valor / 100, enviado.tipo)
+    const produto = await cadastrarProduto(codigo, valor.centavos / 100, enviado.tipo, valor.estoque)
     registrar(produto)
-    criado.value = { codigo: produto.codigo, pontos: produto.tipo === 'DESTAQUE' ? produto.pontuacao : null }
+    criado.value = { codigo: produto.codigo, estoque: produto.estoque, pontos: produto.tipo === 'DESTAQUE' ? produto.pontuacao : null }
     // só limpa se o vendedor não começou a digitar o próximo produto durante o envio
     if (
       codigoTexto.value === enviado.texto
       && precoDigitado.value === enviado.preco
+      && estoqueTexto.value === enviado.estoque
       && tipo.value === enviado.tipo
     ) {
       codigoTexto.value = ''
       precoDigitado.value = ''
+      estoqueTexto.value = '0'
       tipo.value = 'NORMAL'
     }
   }
@@ -156,7 +169,7 @@ async function cadastrar() {
           tipo="sucesso"
           class="aviso"
         >
-          <span>{{ criado.pontos !== null ? t('paginas.novoProduto.sucessoDestaque', { codigo: criado.codigo, pontos: criado.pontos }) : t('paginas.novoProduto.sucesso', { codigo: criado.codigo }) }}</span>
+          <span>{{ criado.pontos !== null ? t('paginas.novoProduto.sucessoDestaque', { codigo: criado.codigo, estoque: criado.estoque, pontos: criado.pontos }) : t('paginas.novoProduto.sucesso', { codigo: criado.codigo, estoque: criado.estoque }) }}</span>
           <KButton
             variante="secundario"
             :to="`/vendedor/estoque?codigo=${criado.codigo}`"
@@ -192,6 +205,14 @@ async function cadastrar() {
             inputmode="numeric"
             autocomplete="off"
             @input="mascararPreco"
+          />
+          <KInput
+            v-model="estoqueTexto"
+            name="estoque"
+            :label="t('paginas.novoProduto.estoqueInicial')"
+            :erro="traduzir(erroEstoque)"
+            inputmode="numeric"
+            autocomplete="off"
           />
           <div
             class="tipo"

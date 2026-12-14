@@ -99,11 +99,11 @@ public final class ProdutoService implements BaixaDeEstoque {
     }
 
     /**
-     * Cadastra um produto com estoque zero, sem substituir códigos existentes. O tipo ausente vira
-     * NORMAL; o destaque começa com 10 pontos e o importado não tem pontuação.
+     * Cadastra com o saldo informado ou zero e publica uma entrada para saldos iniciais positivos.
+     * O tipo ausente vira NORMAL; o destaque começa com 10 pontos.
      *
-     * @param dados código, preço e tipo opcional do produto
-     * @return produto cadastrado com estoque zero
+     * @param dados código, preço, tipo e saldo inicial em unidades
+     * @return produto cadastrado
      * @throws ConstraintViolationException se algum campo for inválido
      * @throws DadosInvalidosException se a entrada for nula
      * @throws ProdutoJaExisteException se o código já estiver cadastrado
@@ -111,11 +111,23 @@ public final class ProdutoService implements BaixaDeEstoque {
     public Produto cadastrar(CadastrarProdutoDto dados) {
         validar(dados);
         TipoProduto tipo = dados.tipo() == null ? TipoProduto.NORMAL : dados.tipo();
+        int estoque = Objects.requireNonNullElse(dados.estoque(), 0);
         Produto produto =
-                new Produto(dados.codigo(), dados.preco(), 0, tipo, tipo.getPontuacaoInicial());
+                new Produto(
+                        dados.codigo(), dados.preco(), estoque, tipo, tipo.getPontuacaoInicial());
 
         if (!repository.inserir(produto)) {
             throw new ProdutoJaExisteException("produto.ja.existe", dados.codigo());
+        }
+
+        if (estoque > 0) {
+            publicador.publicar(
+                    new EstoqueEntrou(
+                            UUID.randomUUID(),
+                            dados.codigo(),
+                            estoque,
+                            estoque,
+                            relogio.instant()));
         }
 
         return produto;
