@@ -139,6 +139,38 @@ class VendaServiceTests {
     }
 
     @Test
+    void doisItensDeCincoSaoRecusadosComOitoEmEstoque() {
+        cadastrar(123, "1", 8);
+
+        assertThatThrownBy(
+                        () -> service.vender(List.of(new ItemVenda(123, 5), new ItemVenda(123, 5))))
+                .isInstanceOfSatisfying(
+                        EstoqueInsuficienteException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(123))
+                .hasMessage("Estoque insuficiente para o produto 123");
+        assertThat(estoque(123)).isEqualTo(8);
+    }
+
+    @Test
+    void faltaDeEstoqueDoProdutoRepetidoTambemPreservaOOutroProduto() {
+        cadastrar(124, "1", 13);
+        cadastrar(123, "1", 8);
+
+        assertThatThrownBy(() ->
+                        service.vender(
+                                List.of(
+                                        new ItemVenda(124, 1),
+                                        new ItemVenda(123, 5),
+                                        new ItemVenda(123, 5))))
+                .isInstanceOfSatisfying(
+                        EstoqueInsuficienteException.class,
+                        erro -> assertThat(erro.getCodigo()).isEqualTo(123))
+                .hasMessage("Estoque insuficiente para o produto 123");
+        assertThat(estoque(124)).isEqualTo(13);
+        assertThat(estoque(123)).isEqualTo(8);
+    }
+
+    @Test
     void estoqueInsuficienteNaoAlteraNenhumItemValido() {
         cadastrar(1, "1", 10);
         cadastrar(2, "1", 5);

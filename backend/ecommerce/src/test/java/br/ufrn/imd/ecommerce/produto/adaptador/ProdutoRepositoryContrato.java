@@ -235,6 +235,23 @@ public abstract class ProdutoRepositoryContrato {
     }
 
     @Test
+    void baixaDeDezEmEstoqueDeOitoPreservaTodosOsSaldos() {
+        assertThat(repository.inserir(new Produto(123, BigDecimal.ONE, 8))).isTrue();
+        var esperado = new ResultadoBaixa.EstoqueInsuficiente(123, 8);
+
+        assertThat(repository.baixarEstoque(Map.of(123, 10))).isEqualTo(esperado);
+        assertThat(repository.buscar(123).orElseThrow().getEstoque()).isEqualTo(8);
+
+        Map<Integer, Integer> quantidades = new LinkedHashMap<>();
+        quantidades.put(1, 1);
+        quantidades.put(123, 10);
+
+        assertThat(repository.baixarEstoque(quantidades)).isEqualTo(esperado);
+        assertThat(repository.buscar(123).orElseThrow().getEstoque()).isEqualTo(8);
+        assertEstoques(100, 100);
+    }
+
+    @Test
     void baixaInformaProdutosComEstoqueEPrecoResultantes() {
         var resultado = (ResultadoBaixa.Baixado) repository.baixarEstoque(Map.of(1, 40, 2, 100));
 
