@@ -1,0 +1,44 @@
+name: kompraki-producao
+
+services:
+  banco:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kompraki
+      POSTGRES_USER: ${BANCO_USUARIO:?Defina BANCO_USUARIO}
+      POSTGRES_PASSWORD: ${BANCO_SENHA:?Defina BANCO_SENHA}
+    volumes:
+      - dados-banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: ghcr.io/paulofh/kompraki-api:${TAG:?Defina TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://banco:5432/kompraki
+      SPRING_DATASOURCE_USERNAME: ${BANCO_USUARIO:?Defina BANCO_USUARIO}
+      SPRING_DATASOURCE_PASSWORD: ${BANCO_SENHA:?Defina BANCO_SENHA}
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  front:
+    image: ghcr.io/paulofh/kompraki-front:${TAG:?Defina TAG}
+    restart: unless-stopped
+    environment:
+      NUXT_API_BASE: http://api:8080
+    ports:
+      - "127.0.0.1:${FRONT_PORTA:-3000}:3000"
+    depends_on:
+      - api
+
+volumes:
+  dados-banco:
+    external: true
+    name: ${BANCO_VOLUME:?Defina o nome do volume PostgreSQL}
