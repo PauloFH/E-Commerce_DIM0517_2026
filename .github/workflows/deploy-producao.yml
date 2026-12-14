@@ -1,0 +1,208 @@
+name: Deploy de produção
+
+on:
+  workflow_run:
+    workflows: [Marcação da release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag rel-X.Y.Z a implantar
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: deploy-producao
+  queue: max
+
+jobs:
+  tag:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Selecionar a release
+        id: release
+        shell: bash
+        env:
+          TAG_MANUAL: ${{ inputs.tag }}
+          W6_ID: ${{ github.event.workflow_run.id }}
+          W6_TENTATIVA: ${{ github.event.workflow_run.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$TAG_MANUAL
+          if [[ $GITHUB_EVENT_NAME == workflow_run ]]; then
+            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$W6_ID/attempts/$W6_TENTATIVA/jobs?per_page=100")
+            if ! jq -e 'any(.[].jobs[].steps[]?; .name == "Criar e publicar a tag" and .conclusion == "success")' <<< "$jobs" > /dev/null; then
+              echo 'O W6 terminou sem publicar uma nova tag.'
+              exit 0
+            fi
+            tag=$(scripts/proxima-rel.sh --anterior)
+          fi
+
+          if [[ ! $tag =~ ^rel-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::Informe uma tag no formato rel-X.Y.Z.'
+            exit 1
+          fi
+
+          commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+          if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo '::error::A tag precisa apontar para um commit da main.'
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+
+  publicar:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - name: Checkout da configuração do W7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout do commit da tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.commit }}
+          path: release
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: just
+
+      - name: Gerar as imagens arm64
+        working-directory: release
+        shell: bash
+        run: |
+          docker build --platform linux/arm64 -t "ghcr.io/paulofh/kompraki-api:$TAG" backend/ecommerce
+          docker build --platform linux/arm64 -t "ghcr.io/paulofh/kompraki-front:$TAG" frontend
+
+      - name: Validar a API com PostgreSQL
+        working-directory: release
+        shell: bash
+        env:
+          BANCO_USUARIO: ci
+          BANCO_VOLUME: kompraki-w7-ci
+        run: |
+          export BANCO_SENHA
+          BANCO_SENHA=$(openssl rand -hex 24)
+
+          override="$RUNNER_TEMP/compose.w7-ci.yml"
+          cat > "$override" <<'YAML'
+          services:
+            api:
+              ports:
+                - "127.0.0.1:8080:8080"
+          YAML
+          compose=(docker compose --project-name kompraki-w7-ci -f "$GITHUB_WORKSPACE/compose.producao.yml" -f "$override")
+
+          limpar() {
+            local resultado=$?
+            if (( resultado != 0 )); then
+              "${compose[@]}" logs banco api || true
+            fi
+            "${compose[@]}" down || true
+            docker volume rm "$BANCO_VOLUME" || true
+          }
+          trap limpar EXIT
+
+          docker volume create "$BANCO_VOLUME"
+          "${compose[@]}" pull banco
+          "${compose[@]}" up -d --pull never api
+          fim=$((SECONDS + 120))
+          until codigo=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/loja/produto/1/estoque) && [[ $codigo == 404 ]]; do
+            if (( SECONDS >= fim )); then
+              echo '::error::A API com PostgreSQL não ficou pronta.'
+              exit 1
+            fi
+            sleep 2
+          done
+
+          just testar-api http://127.0.0.1:8080
+
+      - name: Publicar relatório Hurl
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-api-postgres-${{ env.TAG }}
+          path: release/testes-api/relatorio/junit.xml
+          if-no-files-found: ignore
+
+      - name: Publicar imagens no GHCR
+        shell: bash
+        env:
+          COMMIT: ${{ needs.tag.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "ghcr.io/paulofh/kompraki-api:$TAG"
+          docker push "ghcr.io/paulofh/kompraki-front:$TAG"
+          printf '### Publicação arm64\n\n- Tag: `%s`\n- Commit: `%s`\n' "$TAG" "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: [tag, publicar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: producao
+      url: https://kompraki.com.br
+    steps:
+      - name: Atualizar a VPS
+        shell: bash
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [[ ! $DEPLOY_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
+                ! $DEPLOY_USER =~ ^[a-z_][a-z_0-9-]*$ ||
+                -z $DEPLOY_SSH_KEY || -z $DEPLOY_KNOWN_HOSTS ]]; then
+            echo '::error::Confira os segredos e variáveis do ambiente producao.'
+            exit 1
+          fi
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/chave"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          if ssh -F /dev/null -i "$ssh_dir/chave" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=10 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$DEPLOY_USER@$DEPLOY_HOST" "$TAG"; then
+            printf 'Deploy verificado de `%s`.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Deploy de `%s` falhou. Confira o resultado da recuperação no log do SSH.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
