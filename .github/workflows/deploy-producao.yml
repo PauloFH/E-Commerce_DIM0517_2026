@@ -113,6 +113,7 @@ jobs:
           # no runner não há proxy: uma rede descartável satisfaz o compose
           PROXY_REDE: kompraki-w7-ci-proxy
           PROXY_CERTRESOLVER: ci
+          VENDEDOR_AUTH: ci:ci
         run: |
           export BANCO_SENHA
           BANCO_SENHA=$(openssl rand -hex 24)
