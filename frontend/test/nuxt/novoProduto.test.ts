@@ -104,7 +104,7 @@ describe('tela Novo produto', () => {
     const tela = await preencher('124', '0,00')
     await tela.find('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(124, 0, 'NORMAL')
+    expect(cadastrarProduto).toHaveBeenCalledWith(124, 0, 'NORMAL', 0)
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 124 criado com estoque 0.'))
     expect(tela.findAll('input')[1]!.element.value).toBe('')
   })
@@ -114,12 +114,69 @@ describe('tela Novo produto', () => {
     const tela = await preencher('321', '5990')
     await tela.find('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(321, 59.9, 'NORMAL')
+    expect(cadastrarProduto).toHaveBeenCalledWith(321, 59.9, 'NORMAL', 0)
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 321 criado com estoque 0.'))
     expect(tela.find('a[href="/vendedor/estoque?codigo=321"]').exists()).toBe(true)
     expect(tela.findAll('input')[0]!.element.value).toBe('')
     expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 321))
       .toMatchObject({ codigo: 321, preco: 59.9, estoque: 0 })
+  })
+
+  it('aceita estoque vazio como zero e restaura o valor padrão', async () => {
+    cadastrarProduto.mockResolvedValue({ codigo: 325, preco: 59.9, estoque: 0 })
+    const tela = await preencher('325', '5990')
+    const estoque = tela.get<HTMLInputElement>('input[name="estoque"]')
+
+    expect(estoque.element.value).toBe('0')
+    await estoque.setValue('')
+    await tela.get('form').trigger('submit')
+
+    expect(cadastrarProduto).toHaveBeenCalledWith(325, 59.9, 'NORMAL', 0)
+    await vi.waitFor(() => expect(estoque.element.value).toBe('0'))
+  })
+
+  it('envia o estoque inicial e confirma o saldo retornado para Destaque', async () => {
+    let responder!: (produto: object) => void
+    cadastrarProduto.mockReturnValue(new Promise((resolve) => {
+      responder = resolve
+    }))
+    const tela = await preencher('326', '5990')
+    const estoque = tela.get<HTMLInputElement>('input[name="estoque"]')
+    await tela.get('input[value="DESTAQUE"]').setValue(true)
+    await estoque.setValue('20')
+    await tela.get('form').trigger('submit')
+
+    expect(cadastrarProduto).toHaveBeenCalledWith(326, 59.9, 'DESTAQUE', 20)
+    await estoque.setValue('8')
+    responder({ codigo: 326, preco: 59.9, tipo: 'DESTAQUE', pontuacao: 10, estoque: 19 })
+
+    await vi.waitFor(() => expect(tela.text()).toContain('Produto 326 criado como Destaque, com estoque 19 e 10 pontos de popularidade.'))
+    expect(estoque.element.value).toBe('8')
+  })
+
+  it.each(['-1', '2.5', 'abc', '2147483648'])('recusa estoque inicial inválido (%s)', async (valor) => {
+    const tela = await preencher('327', '5990')
+    const estoque = tela.get('input[name="estoque"]')
+    await estoque.setValue(valor)
+    await tela.get('form').trigger('submit')
+
+    expect(cadastrarProduto).not.toHaveBeenCalled()
+    expect(estoque.attributes('aria-invalid')).toBe('true')
+    expect(tela.text()).toContain('Use um número inteiro de 0 a 2.147.483.647.')
+
+    await estoque.setValue('0')
+    expect(estoque.attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('mostra a rejeição da API no campo de estoque', async () => {
+    cadastrarProduto.mockRejectedValue({
+      status: 400,
+      erros: [{ campo: 'dados.estoque', chave: 'produto.estoque.inicial.nao.negativo' }],
+    })
+    const tela = await preencher('328', '5990')
+    await tela.get('form').trigger('submit')
+
+    await vi.waitFor(() => expect(tela.get('input[name="estoque"]').attributes('aria-invalid')).toBe('true'))
   })
 
   it('mostra os três tipos num radiogroup com Normal marcado', async () => {
@@ -140,7 +197,7 @@ describe('tela Novo produto', () => {
     await tela.get('input[value="IMPORTADO"]').setValue(true)
     await tela.get('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(654, 200, 'IMPORTADO')
+    expect(cadastrarProduto).toHaveBeenCalledWith(654, 200, 'IMPORTADO', 0)
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 654 criado com estoque 0.'))
     expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 654))
       .toMatchObject({ tipo: 'IMPORTADO', preco: 200, estoque: 0 })
@@ -153,7 +210,7 @@ describe('tela Novo produto', () => {
     await tela.findAll('input[type="radio"]')[1]!.setValue(true)
     await tela.find('form').trigger('submit')
 
-    expect(cadastrarProduto).toHaveBeenCalledWith(123, 59.9, 'DESTAQUE')
+    expect(cadastrarProduto).toHaveBeenCalledWith(123, 59.9, 'DESTAQUE', 0)
     await vi.waitFor(() => expect(tela.text()).toContain('Produto 123 criado como Destaque, com estoque 0 e 10 pontos de popularidade.'))
     expect((tela.findAll('input[type="radio"]')[0]!.element as HTMLInputElement).checked).toBe(true)
     expect(useProdutosConhecidos().produtos.value.find(p => p.codigo === 123))
