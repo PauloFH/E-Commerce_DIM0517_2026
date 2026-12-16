@@ -1,0 +1,188 @@
+# Kompraki no cluster k3s: api + front numa VM pequena (amd64), banco no PostgreSQL compartilhado
+# (cluster banco/pg, banco e usuário "kompraki"). Aplicar uma vez, e a cada mudança aqui:
+#   sudo k3s kubectl apply -f k8s/kompraki.yaml
+# O deploy (scripts/deploy-producao.sh) só troca as imagens; não reaplica este arquivo.
+# A senha do banco fica no Secret kompraki-banco, criado na VPS (nunca neste repositório).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kompraki
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Uma chave de deploy roubada não vira acesso à VPS: só imagens do kompraki, nada privilegiado,
+# sem pasta nem rede do host, e só volumes temporários. Recusado já no Deployment.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kompraki-imagem-propria
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: kompraki}
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, replicasets]
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: spec
+      expression: "object.kind == 'Pod' ? object.spec : object.spec.template.spec"
+  validations:
+    - expression: >-
+        variables.spec.containers.all(c, c.image.startsWith('ghcr.io/paulofh/kompraki-')) &&
+        (!has(variables.spec.initContainers) || variables.spec.initContainers.all(c, c.image.startsWith('ghcr.io/paulofh/kompraki-')))
+      message: "no namespace kompraki só roda imagem ghcr.io/paulofh/kompraki-*"
+    - expression: "!has(variables.spec.volumes) || variables.spec.volumes.all(v, has(v.emptyDir))"
+      message: "no namespace kompraki só há volumes temporários (emptyDir)"
+    - expression: >-
+        !(has(variables.spec.hostNetwork) && variables.spec.hostNetwork) &&
+        !(has(variables.spec.hostPID) && variables.spec.hostPID) &&
+        !(has(variables.spec.hostIPC) && variables.spec.hostIPC) &&
+        variables.spec.containers.all(c, !has(c.securityContext) || !has(c.securityContext.privileged) || !c.securityContext.privileged)
+      message: "no namespace kompraki nada privilegiado nem com rede/processos da VPS"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kompraki-imagem-propria
+spec:
+  policyName: kompraki-imagem-propria
+  validationActions: [Deny]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kompraki
+  labels: {app: api}
+spec:
+  replicas: 1
+  strategy: {type: Recreate} # uma VM de 1 GB não comporta duas JVMs durante a troca
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: conta2-micro-1
+      tolerations:
+        - {key: tamanho, operator: Equal, value: micro, effect: NoSchedule}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 999 # usuário "api" da imagem
+        runAsGroup: 999
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: ghcr.io/paulofh/kompraki-api:rel-1.0.1 # o deploy fixa a tag
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: postgres}
+            # a JVM respeita o limite do contêiner; heap pequeno e GC serial para caber na VM de 1 GB
+            - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"}
+          envFrom:
+            - secretRef: {name: kompraki-banco} # SPRING_DATASOURCE_URL/USERNAME/PASSWORD
+          ports:
+            - {name: http, containerPort: 8080}
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+            failureThreshold: 60 # até 5 min para a JVM subir na VM pequena
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 450Mi}
+            limits: {memory: 450Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+# mesmo nome do serviço do compose: o front continua com NUXT_API_BASE=http://api:8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: kompraki
+spec:
+  selector: {app: api}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: front
+  namespace: kompraki
+  labels: {app: front}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: front}
+  template:
+    metadata:
+      labels: {app: front}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: conta2-micro-1
+      tolerations:
+        - {key: tamanho, operator: Equal, value: micro, effect: NoSchedule}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000 # usuário "node" da imagem
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: front
+          image: ghcr.io/paulofh/kompraki-front:rel-1.0.1 # o deploy fixa a tag
+          env:
+            - {name: NUXT_API_BASE, value: "http://api:8080"}
+            - {name: NODE_ENV, value: production}
+            - {name: NODE_OPTIONS, value: "--max-old-space-size=160"}
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 220Mi}
+            limits: {memory: 220Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 32Mi}
+---
+# IP fixo: a ponte do Traefik (deploy/ponte/compose.yml, na VPS) aponta para ele.
+apiVersion: v1
+kind: Service
+metadata:
+  name: front
+  namespace: kompraki
+spec:
+  clusterIP: 10.43.100.40
+  selector: {app: front}
+  ports:
+    - {name: http, port: 3000, targetPort: http}

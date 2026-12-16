@@ -1,43 +1,46 @@
 #!/usr/bin/env bash
-# Recebe uma tag pelo comando SSH forçado e preserva o volume do PostgreSQL.
+# Recebe uma tag pelo comando SSH forçado e atualiza a api e o front no cluster k3s.
+# O banco é o PostgreSQL compartilhado do cluster (banco/pg): o deploy não mexe nele.
 set -euo pipefail
 umask 077
 
 tag=${SSH_ORIGINAL_COMMAND:-}
 formato_tag='^rel-[0-9]+\.[0-9]+\.[0-9]+$'
-formato_imagem='^sha256:[a-f0-9]{64}$'
 if [[ ! $tag =~ $formato_tag ]]; then
     echo 'Informe uma única tag no formato rel-X.Y.Z.' >&2
     exit 1
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-compose=(docker compose -f compose.producao.yml)
-export TAG=$tag
+# conta kompraki-deploy (k8s/deploy-rbac.yaml): só troca as imagens da api e do front
+export KUBECONFIG=${KOMPRAKI_KUBECONFIG:-$HOME/.kube/kompraki-deploy.yaml}
+k() { kubectl -n kompraki "$@"; }
+imagem() { printf 'ghcr.io/paulofh/kompraki-%s:%s' "$1" "$2"; }
 
 mkdir -p .deploy
 exec 9>.deploy/lock
 flock -n 9
 
-estado=.deploy/versao-ativa
-anterior=
-if [[ -e $estado ]]; then
-    read -r anterior api_anterior front_anterior extra < "$estado"
-    if [[ ! $anterior =~ $formato_tag || ! $api_anterior =~ $formato_imagem ||
-          ! $front_anterior =~ $formato_imagem || -n $extra ]]; then
-        echo 'O registro da última versão saudável é inválido.' >&2
-        exit 1
-    fi
-else
-    containers=$("${compose[@]}" ps -aq api front)
-    if [[ -n $containers ]]; then
-        echo 'Já existem containers da aplicação sem registro de versão. Confira a instalação antes de prosseguir.' >&2
-        exit 1
-    fi
-fi
-
 temporario=$(mktemp -d .deploy/tentativa.XXXXXX)
 atualizacao_iniciada=false
+
+# Antes de mexer em qualquer coisa: as duas imagens da tag precisam rodar na VM pequena (amd64).
+for parte in api front; do
+    if ! manifesto=$(docker manifest inspect "$(imagem "$parte" "$tag")"); then
+        echo "A imagem $(imagem "$parte" "$tag") não foi encontrada." >&2
+        exit 1
+    fi
+    if ! grep -q '"architecture": "amd64"' <<< "$manifesto"; then
+        echo "A imagem $(imagem "$parte" "$tag") não tem a versão amd64 que o cluster usa." >&2
+        exit 1
+    fi
+done
+
+# A ponte entre o Traefik (Docker) e o front no cluster; sem mudança, não reinicia nada.
+docker compose -p kompraki-ponte -f ponte/compose.yml up -d
+
+api_anterior=$(k get deploy api -o jsonpath='{.spec.template.spec.containers[0].image}')
+front_anterior=$(k get deploy front -o jsonpath='{.spec.template.spec.containers[0].image}')
 
 # Verifica por HTTPS o front e uma consulta somente leitura que passa pelo Nuxt até o banco.
 verificar() {
@@ -59,16 +62,16 @@ verificar() {
     return 1
 }
 
-# Usa os IDs das imagens verificadas, inclusive quando a tag atual foi republicada.
+aplicar() {
+    k set image deploy/api "api=$1" &&
+    k set image deploy/front "front=$2" &&
+    k rollout status deploy/api --timeout=300s &&
+    k rollout status deploy/front --timeout=180s
+}
+
 restaurar() {
-    if [[ -z $anterior ]]; then
-        echo 'Primeiro deploy sem versão anterior. Removendo os containers da aplicação.' >&2
-        "${compose[@]}" rm -sf api front
-    elif docker image tag "$api_anterior" "ghcr.io/paulofh/kompraki-api:$anterior" &&
-         docker image tag "$front_anterior" "ghcr.io/paulofh/kompraki-front:$anterior" &&
-         TAG=$anterior "${compose[@]}" up -d --wait --wait-timeout 120 --pull never api front &&
-         verificar; then
-        echo "Rollback verificado: $anterior" >&2
+    if aplicar "$api_anterior" "$front_anterior" && verificar; then
+        echo "Rollback verificado: $api_anterior $front_anterior" >&2
     else
         return 1
     fi
@@ -78,7 +81,7 @@ finalizar() {
     local resultado=$?
     if (( resultado != 0 )) && $atualizacao_iniciada; then
         if ! restaurar; then
-            echo 'A recuperação falhou. Confira os containers e o registro da última versão saudável.' >&2
+            echo 'A recuperação falhou. Confira os pods com kubectl -n kompraki get pods.' >&2
         fi
     fi
     rm -rf -- "$temporario"
@@ -87,14 +90,9 @@ finalizar() {
 trap finalizar EXIT
 trap 'exit 1' HUP INT TERM
 
-"${compose[@]}" pull api front
-api=$(docker image inspect --format '{{.Id}}' "ghcr.io/paulofh/kompraki-api:$tag")
-front=$(docker image inspect --format '{{.Id}}' "ghcr.io/paulofh/kompraki-front:$tag")
-printf '%s %s %s\n' "$tag" "$api" "$front" > "$temporario/versao-ativa"
-
 atualizacao_iniciada=true
-"${compose[@]}" up -d --wait --wait-timeout 120 api front
+aplicar "$(imagem api "$tag")" "$(imagem front "$tag")"
 verificar
-mv -f -- "$temporario/versao-ativa" "$estado"
+printf '%s\n' "$tag" > .deploy/versao-ativa
 atualizacao_iniciada=false
 echo "Deploy verificado: $tag"
