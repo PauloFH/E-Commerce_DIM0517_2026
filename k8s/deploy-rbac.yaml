@@ -1,4 +1,6 @@
 # Permissão mínima do deploy (scripts/deploy-producao.sh): só troca as imagens da api e do front.
+# O RBAC deixa alterar o Deployment inteiro; a política kompraki-deploy-so-imagem (k8s/kompraki.yaml)
+# recusa qualquer mudança dessa conta que não seja a imagem (comando, env, volumes...).
 #   sudo k3s kubectl apply -f k8s/deploy-rbac.yaml
 # e gere ~/.kube/kompraki-deploy.yaml para o usuário do deploy com o token do Secret abaixo.
 apiVersion: v1
@@ -20,8 +22,9 @@ rules:
   - apiGroups: [apps]
     resources: [deployments, replicasets]
     verbs: [get, list, watch]
+  # sem pods/log: os logs podem conter dados da aplicação
   - apiGroups: [""]
-    resources: [pods, pods/log]
+    resources: [pods]
     verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
