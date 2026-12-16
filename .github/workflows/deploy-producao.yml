@@ -160,7 +160,16 @@ jobs:
           path: release/testes-api/relatorio/junit.xml
           if-no-files-found: ignore
 
-      - name: Publicar imagens no GHCR
+      # A produção roda num nó amd64 do cluster k3s; o arm64 segue publicado (e validado acima).
+      # O jar e a saída do Nuxt são compilados na arquitetura do runner; só o estágio final
+      # da API (useradd) precisa de emulação para amd64.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: amd64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Publicar imagens no GHCR (amd64 e arm64)
+        working-directory: release
         shell: bash
         env:
           COMMIT: ${{ needs.tag.outputs.commit }}
@@ -168,9 +177,12 @@ jobs:
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          docker push "ghcr.io/paulofh/kompraki-api:$TAG"
-          docker push "ghcr.io/paulofh/kompraki-front:$TAG"
-          printf '### Publicação arm64\n\n- Tag: `%s`\n- Commit: `%s`\n' "$TAG" "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          for parte in api:backend/ecommerce front:frontend; do
+            docker buildx build --platform linux/amd64,linux/arm64 --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              -t "ghcr.io/paulofh/kompraki-${parte%%:*}:$TAG" "${parte#*:}"
+          done
+          printf '### Publicação amd64 + arm64\n\n- Tag: `%s`\n- Commit: `%s`\n' "$TAG" "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: [tag, publicar]
