@@ -14,9 +14,15 @@ set -eu
 printf 'docker %s\n' "$*" >> comandos
 case "$*" in
     'manifest inspect '*)
-        if [[ $CENARIO == manifesto-ausente ]]; then exit 1; fi
-        echo '{"manifests": [{"platform": {"architecture": "arm64", "os": "linux"}},'
-        if [[ $CENARIO != sem-amd64 ]]; then echo '{"platform": {"architecture": "amd64", "os": "linux"}},'; fi
+        # cada imagem tem o próprio manifesto: os cenários quebram só a api ou só o front
+        parte=${3#ghcr.io/paulofh/kompraki-}; parte=${parte%%:*}
+        if [[ $CENARIO == manifesto-ausente && $parte == api ]]; then exit 1; fi
+        amd64='{"platform": {"architecture": "amd64", "os": "linux"}},'
+        case "$CENARIO:$parte" in
+            sem-amd64:api | front-sem-amd64:front) amd64= ;;
+            windows-amd64:api) amd64='{"platform": {"architecture": "amd64", "os": "windows"}},' ;;
+        esac
+        echo "{\"manifests\": [{\"platform\": {\"architecture\": \"arm64\", \"os\": \"linux\"}}, $amd64"
         echo '{"platform": {"architecture": "unknown", "os": "unknown"}}]}'
         ;;
     'compose -p kompraki-ponte -f ponte/compose.yml up -d') ;;
@@ -47,6 +53,11 @@ cat > "$raiz/bin/curl" <<'BASH'
 #!/usr/bin/env bash
 set -eu
 etapa=$(cat etapa 2>/dev/null || echo antes)
+# só o HTTPS do domínio de produção conta: outro host ou HTTP não verifica nada
+case "${!#}" in
+    https://kompraki.com.br/ | https://kompraki.com.br/loja/produto/1/estoque) ;;
+    *) printf 000; exit 6 ;;
+esac
 if [[ $CENARIO == rollback-falha && $etapa == rollback ]]; then
     printf 503
 elif [[ ${!#} == */estoque ]]; then
@@ -107,10 +118,15 @@ confere() (
 
     case $cenario in
         invalida) [[ ! -s comandos ]] ;;
-        manifesto-ausente | sem-amd64)
+        manifesto-ausente | sem-amd64 | windows-amd64)
             # recusado antes de tocar no cluster ou na ponte
             ! grep -q 'kubectl\|compose' comandos
             grep -Fq 'kompraki-api:rel-1.0.1' saida ;;
+        front-sem-amd64)
+            # a api passou e o front, conferido também, barrou o deploy
+            grep -Fq 'manifest inspect ghcr.io/paulofh/kompraki-front:rel-1.0.1' comandos
+            ! grep -q 'kubectl\|compose' comandos
+            grep -Fq 'kompraki-front:rel-1.0.1' saida ;;
         api-falha | rollout-falha)
             grep -Fq 'set image deploy/api api=ghcr.io/paulofh/kompraki-api:rel-1.0.0' comandos
             grep -Fq 'set image deploy/front front=ghcr.io/paulofh/kompraki-front:rel-1.0.0' comandos
@@ -123,6 +139,8 @@ confere() (
 confere invalida 'rel-1.0.1; outro-comando' 1
 confere manifesto-ausente rel-1.0.1 1
 confere sem-amd64 rel-1.0.1 1
+confere front-sem-amd64 rel-1.0.1 1
+confere windows-amd64 rel-1.0.1 1
 confere saudavel rel-1.0.1 0
 confere vazio rel-1.0.1 0
 confere api-falha rel-1.0.1 1

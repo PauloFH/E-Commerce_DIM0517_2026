@@ -30,8 +30,8 @@ for parte in api front; do
         echo "A imagem $(imagem "$parte" "$tag") não foi encontrada." >&2
         exit 1
     fi
-    if ! grep -q '"architecture": "amd64"' <<< "$manifesto"; then
-        echo "A imagem $(imagem "$parte" "$tag") não tem a versão amd64 que o cluster usa." >&2
+    if ! jq -e 'any(.manifests[]?; .platform.os == "linux" and .platform.architecture == "amd64")' <<< "$manifesto" > /dev/null; then
+        echo "A imagem $(imagem "$parte" "$tag") não tem a versão linux/amd64 que o cluster usa." >&2
         exit 1
     fi
 done
