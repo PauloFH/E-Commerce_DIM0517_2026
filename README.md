@@ -273,20 +273,28 @@ A sequência que mostra os três workflows juntos está registrada na issue #32:
 
 ## Produção
 
-A loja responde em [kompraki.com.br](https://kompraki.com.br) e o Nuxt encaminha `/loja/**` para a API na rede interna do Compose. O [W7](.github/workflows/deploy-producao.yml) roda a partir de `develop` depois que o W6 publica uma tag com sucesso. O W7 seleciona a maior `rel-X.Y.Z`, compila as duas imagens arm64 a partir do commit da tag e roda `just testar-api` com PostgreSQL descartável antes de publicar no GHCR. Os deploys são serializados.
+A loja responde em [kompraki.com.br](https://kompraki.com.br) e roda no cluster k3s da VPS, no namespace `kompraki` ([k8s/kompraki.yaml](k8s/kompraki.yaml)). A api e o front ficam numa VM pequena (amd64, `conta2-micro-1`), e o banco é o PostgreSQL compartilhado do cluster (`banco/pg`, banco e usuário `kompraki`, com backup contínuo). O Nuxt encaminha `/loja/**` para a API pelo Service `api` do cluster (`NUXT_API_BASE=http://api:8080`, o mesmo nome do Compose).
+
+O [W7](.github/workflows/deploy-producao.yml) roda a partir de `develop` depois que o W6 publica uma tag com sucesso. O W7 seleciona a maior `rel-X.Y.Z`, compila as imagens arm64 a partir do commit da tag e roda `just testar-api` com PostgreSQL descartável (o `compose.producao.yml` só serve para essa validação). Depois publica no GHCR as imagens para **amd64 e arm64**. Os deploys são serializados.
+
+O HTTPS continua no proxy da VPS (Traefik em container), que só enxerga containers Docker. A ponte ([ponte/compose.yml](ponte/compose.yml), um HAProxy em modo TCP) carrega as regras de `kompraki.com.br` e `www.kompraki.com.br` e repassa as conexões ao Service `front` do cluster, no IP fixo `10.43.100.40`. Com o proxy da Cloudflare ligado, use o modo SSL/TLS **Full (strict)**: no modo Flexible, a Cloudflare fala HTTP com a VPS e o redirecionamento para HTTPS entra em loop.
 
 ### Configuração inicial
 
-1. Confira o DNS de `kompraki.com.br` e `www`. O HTTPS fica com o proxy reverso da VPS, um Traefik em container que publica os containers pelas labels. O `front` do `compose.producao.yml` entra na rede externa do proxy (`PROXY_REDE`), com a rota de `kompraki.com.br` e `www.kompraki.com.br` no entrypoint `websecure` e o certificado pelo resolvedor ACME do proxy (`PROXY_CERTRESOLVER`). O Traefik não alcança a porta de loopback do host, por isso a rede é necessária. Antes do primeiro deploy, confira que a rede existe e que o Traefik está nela: `docker network inspect "$PROXY_REDE" --format '{{range .Containers}}{{.Name}} {{end}}'` deve listar o container do proxy. Sem a rede, o Compose para com "network not found". Com o proxy da Cloudflare ligado, use o modo SSL/TLS **Full (strict)**: no modo Flexible, a Cloudflare fala HTTP com a VPS e o redirecionamento para HTTPS entra em loop.
-2. Antes da troca, preserve o stack existente e verifique o backup do banco. O Compose requer um volume externo em `BANCO_VOLUME` e usa PostgreSQL 18. Confirme o nome, a versão e o caminho dos dados do volume atual antes de reutilizá-lo. Para uma instalação nova, crie o volume explicitamente. Guarde `BANCO_VOLUME`, `BANCO_USUARIO`, `BANCO_SENHA`, `PROXY_REDE`, `PROXY_CERTRESOLVER` e, se necessário, `FRONT_PORTA` em um `.env` na VPS com modo `600`. O banco esperado se chama `kompraki`. As credenciais de um banco existente precisam corresponder às que ele já usa.
-3. Instale `compose.producao.yml` e `scripts/deploy-producao.sh` juntos, preservando a estrutura. A conta de deploy é `kompraki-deploy`, sem senha, sem `sudo` e sem data de expiração, com a instalação em `/srv/kompraki`. Ela precisa acessar o Docker Compose, escrever no diretório do deploy e ter `bash`, `flock`, `curl` e `jq`. Use um par de chaves exclusivo para o W7. Para um checkout instalado em `/srv/kompraki`, registre a chave pública no `authorized_keys` de `kompraki-deploy` com estas opções, usando a chave pública real no lugar do exemplo.
+1. No cluster, aplique o namespace, as políticas e os Deployments, e as permissões do deploy:
+   ```bash
+   sudo k3s kubectl apply -f k8s/kompraki.yaml -f k8s/deploy-rbac.yaml
+   ```
+   O namespace usa Pod Security `restricted`, e a política `kompraki-imagem-propria` só aceita imagens `ghcr.io/paulofh/kompraki-*`, volumes temporários e nada privilegiado. Assim, uma chave de deploy roubada não vira acesso à VPS.
+2. O banco e o usuário `kompraki` são criados no cluster `banco/pg`, com a senha no Secret `banco/pg-kompraki`. A api lê a URL, o usuário e a senha do Secret `kompraki/kompraki-banco` (`SPRING_DATASOURCE_*`). Os dois Secrets são criados na VPS, nunca neste repositório.
+3. Em `/srv/kompraki`, instale `scripts/deploy-producao.sh` e a pasta `ponte/`. A conta de deploy é `kompraki-deploy`, sem senha e sem `sudo`. Ela precisa do Docker (só para conferir o manifesto das imagens e manter a ponte), de `kubectl` com o kubeconfig `~/.kube/kompraki-deploy.yaml` (token da conta `kompraki-deploy`, que só troca as imagens da api e do front) e de `bash`, `flock`, `curl` e `jq`. Use um par de chaves exclusivo para o W7, registrado no `authorized_keys` de `kompraki-deploy` com:
 
    ```text
    restrict,command="/usr/bin/bash /srv/kompraki/scripts/deploy-producao.sh" ssh-ed25519 CHAVE_PUBLICA_DO_W7
    ```
 
-4. Em **Settings → Environments → producao**, adicione os segredos `DEPLOY_HOST` (inicialmente `137.131.174.189`) e `DEPLOY_SSH_KEY` (chave privada do W7 apta a uso não interativo). Configure `DEPLOY_USER=kompraki-deploy` e `DEPLOY_KNOWN_HOSTS` como variáveis do ambiente. A segunda variável recebe a linha completa de `known_hosts` para o IP configurado, com a chave do servidor conferida contra a impressão digital fornecida pelo administrador. Permita deploy pela branch `develop` sem aprovação manual para automatizar as releases.
-5. Garanta que `ghcr.io/paulofh/kompraki-api` e `ghcr.io/paulofh/kompraki-front` possam ser publicados pelo Actions e baixados pela conta de deploy na VPS. Se o GHCR criar os pacotes privados no primeiro push, configure a visibilidade ou o acesso de leitura antes de repetir o deploy. As credenciais de leitura de pacotes privados ficam na VPS.
+4. Em **Settings → Environments → producao**, adicione os segredos `DEPLOY_HOST` e `DEPLOY_SSH_KEY` (chave privada do W7 apta a uso não interativo). Configure `DEPLOY_USER=kompraki-deploy` e `DEPLOY_KNOWN_HOSTS` como variáveis do ambiente. A segunda variável recebe a linha completa de `known_hosts` para o host configurado, com a chave do servidor conferida contra a impressão digital fornecida pelo administrador. Permita deploy pela branch `develop` sem aprovação manual para automatizar as releases.
+5. Os pacotes `ghcr.io/paulofh/kompraki-api` e `ghcr.io/paulofh/kompraki-front` são públicos: o cluster baixa sem credencial.
 
 ### Reimplantar ou voltar uma versão
 
@@ -296,8 +304,8 @@ Em **Actions → Deploy de produção → Run workflow**, selecione `develop` e 
 gh workflow run deploy-producao.yml --ref develop -f tag=rel-1.0.0
 ```
 
-Use o disparo manual para as tags `rel-1.0.0` e `rel-1.0.1`, que já existiam antes do W7. O próximo merge que publicar uma tag pelo W6 demonstra o gatilho automático.
+Antes de mexer em qualquer coisa, a VPS confere que as duas imagens da tag têm a versão amd64. As tags `rel-1.0.0` e `rel-1.0.1` foram publicadas só para arm64 e por isso são recusadas. A `rel-1.0.1` que está no ar foi compilada para amd64 à parte, na migração para o cluster.
 
-A VPS aplica a tag, verifica o front e uma consulta de estoque por HTTPS e grava a última versão saudável em `.deploy/versao-ativa`. Se a atualização falhar, o script tenta restaurar as imagens registradas, verifica a recuperação e o W7 termina com falha. Preserve essas imagens no Docker da VPS. No primeiro deploy, a recuperação remove os containers novos da aplicação e preserva o banco. Se estiver substituindo um stack existente, mantenha um caminho de retorno para ele durante a troca. Confira a compatibilidade das migrações com a versão anterior, pois o rollback troca só as imagens.
+Depois a VPS troca as imagens da api e do front, espera os pods ficarem prontos, verifica o front e uma consulta de estoque por HTTPS e grava a versão em `.deploy/versao-ativa`. Se a atualização falhar, o script volta às imagens que estavam no ar, verifica a recuperação e o W7 termina com falha. Confira a compatibilidade das migrações com a versão anterior, pois o rollback troca só as imagens.
 
-No aceite, confira o HTTPS do front e da API, as imagens arm64 no GHCR, o rollback por disparo manual, a ausência de porta pública do Postgres e um W6 com falha sem publicação ou deploy pelo W7. Rode `bash scripts/deploy-producao.test.sh` para testar os caminhos de recuperação localmente.
+No aceite, confira o HTTPS do front e da API, as imagens amd64 e arm64 no GHCR, o rollback por disparo manual e um W6 com falha sem publicação ou deploy pelo W7. Rode `bash scripts/deploy-producao.test.sh` para testar os caminhos de recuperação localmente.
